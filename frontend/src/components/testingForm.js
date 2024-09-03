@@ -116,22 +116,23 @@ const TestingForm = () => {
           handleChange={handleFileChange}
           acceptFormat=".csv"
         />
-        {/* Buttons to parse the CSV data and view the first or last 10 rows */}
-        <div className="btn-container">
+        {/* Buttons to parse the head or tail of the CSV file */}
+        <div className="btn-container ">
+         { (csvFile == null) ?<></> : <>
           <button
             type="button"
             className="btn"
             onClick={() => parseCSV(csvData, "Head")}
           >
-            Head
-          </button>
-          <button
+            Display Head
+          </button><button
             type="button"
             className="btn"
             onClick={() => parseCSV(csvData, "Tail")}
           >
-            Tail
-          </button>
+              Display Tail
+            </button>
+            </>}
         </div>
         <div className="form-center">
           {/* Additional form inputs or elements can be added here */}

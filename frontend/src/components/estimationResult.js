@@ -20,19 +20,38 @@ const EstimationResult = () => {
   }
 
   // If trainingPlot is available, render the component with the following structure.
+
+  const downloadPlotFile = () => {
+    const element = document.createElement("a");
+    element.href = trainingPlot;
+    element.download = "TrainingPlot" + Date.now() + ".jpg";
+    document.body.appendChild(element); // Required for this to work in FireFox
+    element.click();
+}
   return (
     <Wrapper>
       {/* Main container for the form and the plot */}
       <div className="form form-row form-container">
         <h3>Training Plot</h3>
         {/* Center the image within the form */}
-        <div className="form-center">
+        <div className="training-plot">
           {/* Display the training plot image using the src attribute to bind the trainingPlot data */}
           <img
             src={trainingPlot}
             alt="Training Plot"
             className="resized-image"
           />
+
+
+        <div className="btnDiv">
+            <button 
+              type="button" 
+              className="btn"
+              onClick={downloadPlotFile} 
+              value="download">
+              Download
+            </button>
+        </div>
         </div>
       </div>
     </Wrapper>

@@ -8,6 +8,7 @@ import {
 import FormRow from "./FormRow";
 import MultiSelectDropdown from "./multiselectDropdown";
 import { toast } from "react-toastify";
+import FormRowSelect from "./FormRowSelect";
 
 const TrainingForm = () => {
   // Extract relevant state values from the Redux store using the useSelector hook.
@@ -17,6 +18,7 @@ const TrainingForm = () => {
     loss,
     learning_rate,
     criterion,
+    model,
     selectedInputHeaders,
     selectedOutputHeaders,
     isTraining,
@@ -29,6 +31,9 @@ const TrainingForm = () => {
   const [csvFile, setCSVFile] = useState(null);
   const [csvData, setCSVData] = useState([]);
   const [headersList, setHeadersList] = useState([]);
+  const [modelList, setModelList] = useState(["GBM", "RFM"]);
+  const [lossList, setLossList] = useState(["squared_error", "absolute_error", "huber", "quantile"]);
+  const [criterionList, setCriterionList] = useState(["friedman_mse", "squared_error"]);
 
   // Handle changes in the MultiSelectDropdown components (for input and output headers).
   const handleDropdownChange = (targetList, headers) => {
@@ -100,6 +105,7 @@ const TrainingForm = () => {
       !selectedInputHeaders.length ||
       !selectedOutputHeaders.length ||
       !csvFile ||
+      !model ||
       !n_estimators ||
       !max_depth ||
       !loss ||
@@ -117,6 +123,7 @@ const TrainingForm = () => {
     formData.append("loss", loss);
     formData.append("learning_rate", learning_rate);
     formData.append("criterion", criterion);
+    formData.append("model", model);
     formData.append("selectedInputHeaders", selectedInputHeaders);
     formData.append("selectedOutputHeaders", selectedOutputHeaders);
     formData.append("csvData", csvFile);
@@ -147,20 +154,21 @@ const TrainingForm = () => {
 
         {/* Buttons to parse the head or tail of the CSV file */}
         <div className="btn-container ">
+         { (csvFile == null) ?<></> : <>
           <button
             type="button"
             className="btn"
             onClick={() => parseCSV(csvData, "Head")}
           >
-            Head
-          </button>
-          <button
+            Display Head
+          </button><button
             type="button"
             className="btn"
             onClick={() => parseCSV(csvData, "Tail")}
           >
-            Tail
-          </button>
+              Display Tail
+            </button>
+            </>}
         </div>
 
         <div className="form-center">
@@ -178,6 +186,15 @@ const TrainingForm = () => {
             onChange={handleDropdownChange}
           />
 
+
+          <FormRowSelect
+          labelText="Select Model"
+          name="model"
+          value = {model}
+          list={modelList}
+          handleChange={handleInput}
+          />
+
           {/* Input fields for various hyperparameters */}
           <FormRow
             type="number"
@@ -191,24 +208,41 @@ const TrainingForm = () => {
             value={max_depth}
             handleChange={handleInput}
           />
-          <FormRow
+
+        <FormRowSelect
+          labelText="Loss"
+          name="loss"
+          value = {loss}
+          list={lossList}
+          handleChange={handleInput}
+          />
+
+          {/* <FormRow
             type="text"
             name="loss"
             value={loss}
             handleChange={handleInput}
-          />
+          /> */}
           <FormRow
             type="number"
             name="learning_rate"
             value={learning_rate}
             handleChange={handleInput}
           />
-          <FormRow
+
+          <FormRowSelect
+            labelText="Criterion"
+            name="criterion"
+            value = {criterion}
+            list={criterionList}
+            handleChange={handleInput}
+          />    
+          {/* <FormRow
             type="text"
             name="criterion"
             value={criterion}
             handleChange={handleInput}
-          />
+          /> */}
         </div>
 
         {/* Submit button to start training */}

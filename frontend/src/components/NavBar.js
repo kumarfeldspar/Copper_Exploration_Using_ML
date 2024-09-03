@@ -7,7 +7,7 @@ const NavBar = () => {
     // The Wrapper component is used here to encapsulate the styling or layout logic for the NavBar.
     <Wrapper>
       {/* The nav-center div contains the content of the navigation bar, centered within the Wrapper. */}
-      <div className="nav-center">
+      <div className="nav-center nav-image">
         {/* This div contains the application title. */}
         <div>
           <h3 className="logo-text">Copper Ore Grade Estimation</h3>{" "}

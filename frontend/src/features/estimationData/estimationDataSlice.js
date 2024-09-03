@@ -11,6 +11,7 @@ const initialState = {
   t4: 4, // Initial value for parameter t4
   t5: 5, // Initial value for parameter t5
   t6: 6, // Initial value for parameter t6
+  model: "GBM", // Model selected
   n_estimators: 30, // Number of estimators for model training
   max_depth: 30, // Maximum depth for model training
   loss: "quantile", // Loss function to be used in the model

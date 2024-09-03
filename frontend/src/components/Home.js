@@ -18,7 +18,7 @@ const Home = () => {
       <NavBar />
 
       {/* The form-container div wraps the TrainingForm and TestingForm components */}
-      <div className="form-container">
+      <div className="form-container form-data">
         <TrainingForm />{" "}
         {/* Renders the TrainingForm component for inputting training data */}
         <TestingForm />{" "}
