@@ -1,3 +1,5 @@
+// src/components/TrainingForm.js
+
 import { useDispatch, useSelector } from "react-redux";
 import { useState } from "react";
 import Wrapper from "../Wrappers/ParametersForm";
@@ -6,46 +8,189 @@ import {
   trainData,
 } from "../features/estimationData/estimationDataSlice";
 import FormRow from "./FormRow";
-import MultiSelectDropdown from "./multiselectDropdown";
+import MultiSelectDropdown from "./multiselectDropdown"; // Corrected import case
 import { toast } from "react-toastify";
 import FormRowSelect from "./FormRowSelect";
 
 const TrainingForm = () => {
-  // Extract relevant state values from the Redux store using the useSelector hook.
+  const dispatch = useDispatch();
+
+  // Extract all necessary state variables from Redux store
   const {
-    n_estimators,
-    max_depth,
-    loss,
-    learning_rate,
-    criterion,
     model,
     selectedInputHeaders,
     selectedOutputHeaders,
     isTraining,
+    // GBM Parameters
+    gbm_n_estimators,
+    gbm_max_depth,
+    gbm_loss,
+    gbm_learning_rate,
+    gbm_criterion,
+    // GBM_MODEL Parameters
+    gbm_model_n_estimators,
+    gbm_model_max_depth,
+    gbm_model_loss,
+    gbm_model_learning_rate,
+    gbm_model_criterion,
+    // GBMREG Parameters
+    gbmreg_n_estimators,
+    gbmreg_max_depth,
+    gbmreg_loss,
+    gbmreg_learning_rate,
+    gbmreg_criterion,
+    // Random Forest Parameters
+    rf_n_estimators,
+    rf_criterion, // Already a string
+    rf_max_depth,
+    rf_max_features,
+    rf_bootstrap,
+    rf_min_samples_leaf,
+    rf_min_samples_split,
+    parsedData, // Ensure this is part of the state if used
   } = useSelector((store) => store.estimationData);
 
-  // Initialize the useDispatch hook for dispatching actions.
-  const dispatch = useDispatch();
-
-  // Local state for managing the selected CSV file, parsed CSV data, and headers.
   const [csvFile, setCSVFile] = useState(null);
-  const [csvData, setCSVData] = useState([]);
+  const [csvData, setCSVData] = useState("");
   const [headersList, setHeadersList] = useState([]);
-  const [modelList, setModelList] = useState(["GBM", "RFM"]);
-  const [lossList, setLossList] = useState(["squared_error", "absolute_error", "huber", "quantile"]);
-  const [criterionList, setCriterionList] = useState(["friedman_mse", "squared_error"]);
 
-  // Handle changes in the MultiSelectDropdown components (for input and output headers).
-  const handleDropdownChange = (targetList, headers) => {
-    // Dispatch an action to update the relevant selected headers in the Redux store.
-    dispatch(handleChange({ name: targetList, value: headers }));
+  // Define available models
+  const modelList = ["GBMREG", "GBM_MODEL", "RandomForest"];
+
+  // Define model-specific parameters structure
+  const modelParameters = {
+    GBMREG: [
+      {
+        name: "gbmreg_n_estimators",
+        label: "Number of Estimators",
+        type: "number",
+      },
+      { name: "gbmreg_max_depth", label: "Max Depth", type: "number" },
+      {
+        name: "gbmreg_loss",
+        label: "Loss Function",
+        type: "select",
+        options: ["squared_error", "absolute_error", "huber", "quantile"],
+      },
+      { name: "gbmreg_learning_rate", label: "Learning Rate", type: "number" },
+      {
+        name: "gbmreg_criterion",
+        label: "Criterion",
+        type: "select",
+        options: ["friedman_mse", "squared_error"],
+      },
+    ],
+    GBM_MODEL: [
+      {
+        name: "gbm_model_n_estimators",
+        label: "Number of Estimators",
+        type: "number",
+      },
+      { name: "gbm_model_max_depth", label: "Max Depth", type: "number" },
+      {
+        name: "gbm_model_loss",
+        label: "Loss Function",
+        type: "select",
+        options: ["squared_error", "absolute_error", "huber", "quantile"],
+      },
+      {
+        name: "gbm_model_learning_rate",
+        label: "Learning Rate",
+        type: "number",
+      },
+      {
+        name: "gbm_model_criterion",
+        label: "Criterion",
+        type: "select",
+        options: ["friedman_mse", "squared_error"],
+      },
+    ],
+    RandomForest: [
+      {
+        name: "rf_n_estimators",
+        label: "Number of Estimators",
+        type: "number",
+      },
+      {
+        name: "rf_criterion",
+        label: "Criterion",
+        type: "select",
+        options: ["squared_error", "friedman_mse", "mae"],
+      },
+      { name: "rf_max_depth", label: "Max Depth", type: "number" },
+      {
+        name: "rf_max_features",
+        label: "Max Features",
+        type: "select",
+        options: ["auto", "sqrt", "log2", "None"],
+      },
+      {
+        name: "rf_bootstrap",
+        label: "Bootstrap",
+        type: "select",
+        options: ["True", "False"],
+      },
+      {
+        name: "rf_min_samples_leaf",
+        label: "Min Samples Leaf",
+        type: "number",
+      },
+      {
+        name: "rf_min_samples_split",
+        label: "Min Samples Split",
+        type: "number",
+      },
+    ],
   };
 
-  // Handle changes when a file is selected.
+  // Create a mapping of parameter names to their values
+  const paramValues = {
+    // GBM Parameters
+    gbm_n_estimators,
+    gbm_max_depth,
+    gbm_loss,
+    gbm_learning_rate,
+    gbm_criterion,
+    // GBM_MODEL Parameters
+    gbm_model_n_estimators,
+    gbm_model_max_depth,
+    gbm_model_loss,
+    gbm_model_learning_rate,
+    gbm_model_criterion,
+    // GBMREG Parameters
+    gbmreg_n_estimators,
+    gbmreg_max_depth,
+    gbmreg_loss,
+    gbmreg_learning_rate,
+    gbmreg_criterion,
+    // Random Forest Parameters
+    rf_n_estimators,
+    rf_criterion,
+    rf_max_depth,
+    rf_max_features,
+    rf_bootstrap,
+    rf_min_samples_leaf,
+    rf_min_samples_split,
+  };
+
+  // Handle changes in input fields
+  const handleInput = (e) => {
+    const name = e.target.name;
+    let value = e.target.value;
+
+    // Convert string booleans to actual booleans for certain fields
+    if (["rf_bootstrap"].includes(name)) {
+      value = value === "True";
+    }
+
+    dispatch(handleChange({ name, value }));
+  };
+
+  // Handle file selection
   const handleFileChange = (event) => {
     const file = event.target.files[0];
     setCSVFile(file);
-    console.log(file);
+    console.log("Selected file:", file);
 
     if (file) {
       const reader = new FileReader();
@@ -53,201 +198,272 @@ const TrainingForm = () => {
         const csvText = e.target.result;
         setCSVData(csvText);
 
-        // Split the CSV data into lines and extract headers.
+        // Extract headers
         const lines = csvText.split("\n");
-        const headers = lines[0].split(",");
+        const headers = lines[0].split(",").map((header) => header.trim());
         setHeadersList(headers);
       };
-
-      // Read the file content as text.
       reader.readAsText(file);
     }
   };
 
-  // Parse CSV data to extract rows either from the start ('Head') or end ('Tail').
+  // Parse CSV data
   const parseCSV = (csvText, type) => {
-    if (csvText.length === 0) {
+    if (csvText.trim().length === 0) {
+      toast.error("CSV file is empty.");
       return;
     }
 
-    const lines = csvText.split("\n");
-    const headers = lines[0].split(",");
+    const lines = csvText.split("\n").filter((line) => line.trim() !== "");
+    if (lines.length === 0) {
+      toast.error("CSV file contains no data.");
+      return;
+    }
+
+    const headers = lines[0].split(",").map((header) => header.trim());
     const parsedData = [];
 
-    // Determine the range of lines to parse based on the type ('Head' or 'Tail').
-    const startIndex = type === "Head" ? 1 : Math.max(1, lines.length - 11);
+    const startIndex = type === "Head" ? 1 : Math.max(1, lines.length - 10);
     const endIndex =
       type === "Head" ? Math.min(11, lines.length) : lines.length;
 
     for (let i = startIndex; i < endIndex; i++) {
-      const currentLine = lines[i].split(",");
+      const currentLine = lines[i].split(",").map((item) => item.trim());
 
-      // Only add rows where the number of values matches the number of headers.
       if (currentLine.length === headers.length) {
         const row = {};
         for (let j = 0; j < headers.length; j++) {
-          row[headers[j].trim()] = currentLine[j].trim();
+          row[headers[j]] = currentLine[j];
         }
         parsedData.push(row);
       }
     }
 
-    // Dispatch an action to update the parsed data in the Redux store.
     dispatch(handleChange({ name: "parsedData", value: parsedData }));
+    toast.success(`Displayed ${type} of CSV file.`);
   };
 
-  // Handle form submission to start the training process.
+  // Handle form submission
   const handleSubmit = (e) => {
     e.preventDefault();
 
-    // Validate that all required fields and data are provided.
+    // Validate required fields
     if (
       !selectedInputHeaders.length ||
       !selectedOutputHeaders.length ||
       !csvFile ||
-      !model ||
-      !n_estimators ||
-      !max_depth ||
-      !loss ||
-      !learning_rate ||
-      !criterion
+      !model
     ) {
-      toast.error("Please enter all parameters");
+      toast.error("Please enter all required fields.");
       return;
     }
 
-    // Create a FormData object to send the form data to the backend.
+    // Collect model-specific parameters
+    let modelParams = {};
+
+    if (model === "GBMREG") {
+      modelParams = {
+        gbmreg_n_estimators,
+        gbmreg_max_depth,
+        gbmreg_loss,
+        gbmreg_learning_rate,
+        gbmreg_criterion,
+      };
+
+      // Validate GBMREG parameters
+      for (let param in modelParams) {
+        if (
+          modelParams[param] === undefined ||
+          modelParams[param] === "" ||
+          (typeof modelParams[param] === "number" && isNaN(modelParams[param]))
+        ) {
+          toast.error(`Please provide a valid value for ${param}.`);
+          return;
+        }
+      }
+    } else if (model === "GBM_MODEL") {
+      modelParams = {
+        gbm_model_n_estimators,
+        gbm_model_max_depth,
+        gbm_model_loss,
+        gbm_model_learning_rate,
+        gbm_model_criterion,
+      };
+
+      // Validate GBM_MODEL parameters
+      for (let param in modelParams) {
+        if (
+          modelParams[param] === undefined ||
+          modelParams[param] === "" ||
+          (typeof modelParams[param] === "number" && isNaN(modelParams[param]))
+        ) {
+          toast.error(`Please provide a valid value for ${param}.`);
+          return;
+        }
+      }
+    } else if (model === "RandomForest") {
+      modelParams = {
+        rf_n_estimators,
+        rf_criterion, // Already a string
+        rf_max_depth: rf_max_depth === "None" ? null : parseInt(rf_max_depth),
+        rf_max_features,
+        rf_bootstrap,
+        rf_min_samples_leaf: parseInt(rf_min_samples_leaf),
+        rf_min_samples_split: parseInt(rf_min_samples_split),
+      };
+
+      // Validate RandomForest parameters
+      for (let param in modelParams) {
+        if (
+          (typeof modelParams[param] === "number" &&
+            isNaN(modelParams[param])) ||
+          modelParams[param] === undefined ||
+          modelParams[param] === ""
+        ) {
+          toast.error(`Please provide a valid value for ${param}.`);
+          return;
+        }
+      }
+    }
+
+    // Create FormData
     const formData = new FormData();
-    formData.append("n_estimators", n_estimators);
-    formData.append("max_depth", max_depth);
-    formData.append("loss", loss);
-    formData.append("learning_rate", learning_rate);
-    formData.append("criterion", criterion);
     formData.append("model", model);
-    formData.append("selectedInputHeaders", selectedInputHeaders);
-    formData.append("selectedOutputHeaders", selectedOutputHeaders);
+    console.log("Selected Input Headers:", selectedInputHeaders);
+    formData.append("selectedInputHeaders", selectedInputHeaders.join(","));
+    formData.append("selectedOutputHeaders", selectedOutputHeaders.join(","));
     formData.append("csvData", csvFile);
 
-    // Dispatch the trainData action with the form data.
-    dispatch(trainData(formData));
-  };
+    // Append model-specific parametersthis
+    for (let key in modelParams) {
+      formData.append(key, modelParams[key]);
+    }
+    console.log("Form Data:", formData);
 
-  // Handle changes in input fields.
-  const handleInput = (e) => {
-    const name = e.target.name;
-    const value = e.target.value;
-    // Dispatch an action to update the input values in the Redux store.
-    dispatch(handleChange({ name, value }));
+    // Dispatch trainData action
+    dispatch(trainData(formData))
+      .unwrap()
+      .then((url) => {
+        // Handle successful response, e.g., display or download the training plot
+        // For example, open the image in a new tab
+        window.open(url, "_blank");
+        toast.success("Training completed successfully.");
+      })
+      .catch((error) => {
+        // Handle errors
+        const errorMessage =
+          error?.result || "An unexpected error occurred during training.";
+        toast.error(`Training failed: ${errorMessage}`);
+      });
   };
 
   return (
     <Wrapper>
-      <form className="form form-row">
+      <form className="form">
         <h3>Training Data</h3>
-        {/* File input for selecting a CSV file */}
+        {/* File input */}
         <FormRow
-          name="CSV File"
+          name="csvFile"
+          labelText="CSV File"
           type="file"
           handleChange={handleFileChange}
-          acceptFormat=".csv"
+          accept=".csv"
         />
 
-        {/* Buttons to parse the head or tail of the CSV file */}
-        <div className="btn-container ">
-         { (csvFile == null) ?<></> : <>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => parseCSV(csvData, "Head")}
-          >
-            Display Head
-          </button><button
-            type="button"
-            className="btn"
-            onClick={() => parseCSV(csvData, "Tail")}
-          >
-              Display Tail
-            </button>
-            </>}
+        {/* Display Head/Tail buttons */}
+        <div className="btn-container">
+          {csvFile && (
+            <>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => parseCSV(csvData, "Head")}>
+                Display Head
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => parseCSV(csvData, "Tail")}>
+                Display Tail
+              </button>
+            </>
+          )}
         </div>
 
         <div className="form-center">
-          {/* MultiSelectDropdown components for selecting input and output parameters */}
+          {/* MultiSelectDropdown for Input Parameters */}
           <MultiSelectDropdown
             name="Input Parameters"
+            labelText="Input Parameters"
             options={headersList}
             targetList="selectedInputHeaders"
-            onChange={handleDropdownChange}
+            onChange={(targetList, headers) =>
+              dispatch(handleChange({ name: targetList, value: headers }))
+            }
           />
+
+          {/* MultiSelectDropdown for Output Parameters */}
           <MultiSelectDropdown
             name="Output Parameters"
+            labelText="Output Parameters"
             options={headersList}
             targetList="selectedOutputHeaders"
-            onChange={handleDropdownChange}
+            onChange={(targetList, headers) =>
+              dispatch(handleChange({ name: targetList, value: headers }))
+            }
           />
 
-
+          {/* Model Selection */}
           <FormRowSelect
-          labelText="Select Model"
-          name="model"
-          value = {model}
-          list={modelList}
-          handleChange={handleInput}
-          />
-
-          {/* Input fields for various hyperparameters */}
-          <FormRow
-            type="number"
-            name="n_estimators"
-            value={n_estimators}
-            handleChange={handleInput}
-          />
-          <FormRow
-            type="number"
-            name="max_depth"
-            value={max_depth}
+            labelText="Select Model"
+            name="model"
+            value={model}
+            list={modelList}
             handleChange={handleInput}
           />
 
-        <FormRowSelect
-          labelText="Loss"
-          name="loss"
-          value = {loss}
-          list={lossList}
-          handleChange={handleInput}
-          />
+          {/* Dynamic Parameter Fields based on selected model */}
+          {model &&
+            modelParameters[model] &&
+            modelParameters[model].map((param) => {
+              const value =
+                paramValues[param.name] !== undefined
+                  ? paramValues[param.name]
+                  : "";
 
-          {/* <FormRow
-            type="text"
-            name="loss"
-            value={loss}
-            handleChange={handleInput}
-          /> */}
-          <FormRow
-            type="number"
-            name="learning_rate"
-            value={learning_rate}
-            handleChange={handleInput}
-          />
-
-          <FormRowSelect
-            labelText="Criterion"
-            name="criterion"
-            value = {criterion}
-            list={criterionList}
-            handleChange={handleInput}
-          />    
-          {/* <FormRow
-            type="text"
-            name="criterion"
-            value={criterion}
-            handleChange={handleInput}
-          /> */}
+              if (param.type === "select") {
+                return (
+                  <FormRowSelect
+                    key={param.name}
+                    labelText={param.label}
+                    name={param.name}
+                    value={value}
+                    list={param.options}
+                    handleChange={handleInput}
+                  />
+                );
+              } else {
+                return (
+                  <FormRow
+                    key={param.name}
+                    type={param.type}
+                    name={param.name}
+                    labelText={param.label}
+                    value={value}
+                    handleChange={handleInput}
+                  />
+                );
+              }
+            })}
         </div>
 
-        {/* Submit button to start training */}
-        <button type="submit" className="btn btn-block" onClick={handleSubmit}>
-          {isTraining ? "Training ..." : "Train"}
+        {/* Submit Button */}
+        <button
+          type="submit"
+          className="btn btn-block"
+          onClick={handleSubmit}
+          disabled={isTraining}>
+          {isTraining ? "Training..." : "Train"}
         </button>
       </form>
     </Wrapper>
