@@ -18,12 +18,8 @@ const TestingForm = () => {
     selectedInputHeaders,
     selectedOutputHeaders,
     isTesting,
-    rf_t1,
-    rf_t2,
-    rf_t3,
-    rf_t4,
-    rf_t5,
-    rf_t6,
+    params, // Updated to store parameters as an object
+    // split_params can be added here if needed in the future
   } = useSelector((store) => store.estimationData);
 
   const [csvFile, setCSVFile] = useState(null);
@@ -34,29 +30,34 @@ const TestingForm = () => {
 
   const modelTestParameters = {
     RandomForest: [
-      { name: "rf_t1", label: "t1", type: "number" },
-      { name: "rf_t2", label: "t2", type: "number" },
-      { name: "rf_t3", label: "t3", type: "number" },
-      { name: "rf_t4", label: "t4", type: "number" },
-      { name: "rf_t5", label: "t5", type: "number" },
-      { name: "rf_t6", label: "t6", type: "number" },
+      // { name: "rf_t1", label: "t1", type: "number" },
+      // { name: "rf_t2", label: "t2", type: "number" },
+      // { name: "rf_t3", label: "t3", type: "number" },
+      // { name: "rf_t4", label: "t4", type: "number" },
+      // { name: "rf_t5", label: "t5", type: "number" },
+      // { name: "rf_t6", label: "t6", type: "number" },
     ],
     GBMREG: [],
     GBM_MODEL: [],
   };
 
   const handleInput = (e) => {
-    const name = e.target.name;
-    let value = e.target.value;
+    const { name, value } = e.target;
 
+    // Check if the input is a parameter (e.g., rf_t1)
     if (name.startsWith("rf_t")) {
-      value = parseFloat(value);
-      if (isNaN(value)) {
-        value = "";
-      }
+      const parsedValue = parseFloat(value);
+      const finalValue = isNaN(parsedValue) ? "" : parsedValue;
+      dispatch(
+        handleChange({
+          name: "params",
+          value: { ...params, [name]: finalValue },
+        })
+      );
+    } else {
+      // For other inputs like model selection
+      dispatch(handleChange({ name, value }));
     }
-
-    dispatch(handleChange({ name, value }));
   };
 
   const handleFileChange = (event) => {
@@ -120,25 +121,16 @@ const TestingForm = () => {
       return;
     }
 
-    let modelTestParams = {};
+    let paramsObject = {};
 
     if (model === "RandomForest") {
-      modelTestParams = {
-        rf_t1,
-        rf_t2,
-        rf_t3,
-        rf_t4,
-        rf_t5,
-        rf_t6,
-      };
+      paramsObject = { ...params };
 
-      for (let param in modelTestParams) {
-        if (
-          modelTestParams[param] === undefined ||
-          modelTestParams[param] === "" ||
-          isNaN(modelTestParams[param])
-        ) {
-          toast.error(`Please provide a valid value for ${param}.`);
+      // Validate that all parameters are provided and are numbers
+      const paramEntries = Object.entries(paramsObject);
+      for (let [key, value] of paramEntries) {
+        if (value === undefined || value === "" || isNaN(value)) {
+          toast.error(`Please provide a valid value for ${key}.`);
           return;
         }
       }
@@ -150,9 +142,13 @@ const TestingForm = () => {
     formData.append("selectedOutputHeaders", selectedOutputHeaders.join(","));
     formData.append("csvData", csvFile);
 
-    for (let key in modelTestParams) {
-      formData.append(key, modelTestParams[key]);
+    // Append params as a JSON string if available
+    if (Object.keys(paramsObject).length > 0) {
+      formData.append("params", JSON.stringify(paramsObject));
     }
+
+    // If split_params are required in the future, append them similarly
+    // formData.append("split_params", JSON.stringify(splitParams));
 
     dispatch(testData(formData))
       .unwrap()
@@ -179,7 +175,7 @@ const TestingForm = () => {
 
   return (
     <Wrapper>
-      <form className="form form-row">
+      <form className="form form-row" onSubmit={handleSubmit}>
         <h3>Testing Data</h3>
         <FormRow
           name="CSV File"
@@ -234,19 +230,20 @@ const TestingForm = () => {
             handleChange={handleInput}
           />
 
+          {/* Dynamically render parameter inputs based on the selected model */}
           {modelTestParameters[model].map((param) => (
             <FormRow
               key={param.name}
               type={param.type}
               name={param.name}
               labelText={param.label}
-              value={eval(param.name)}
+              value={params[param.name] || ""}
               handleChange={handleInput}
             />
           ))}
         </div>
 
-        <button type="submit" className="btn btn-block" onClick={handleSubmit}>
+        <button type="submit" className="btn btn-block" disabled={isTesting}>
           {isTesting ? "Testing..." : "Test"}
         </button>
       </form>

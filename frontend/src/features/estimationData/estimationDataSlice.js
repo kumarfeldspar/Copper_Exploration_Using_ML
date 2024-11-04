@@ -39,8 +39,9 @@ const initialState = {
 
   // Random Forest Specific Parameters
   rf_n_estimators: 100, // Number of estimators for Random Forest
-  rf_max_depth: null, // Maximum depth for Random Forest (null means nodes are expanded until all leaves are pure)
-  rf_max_features: "auto", // Max features for Random Forest
+  rf_criterion: "squared_error",
+  rf_max_depth: 2, // Maximum depth for Random Forest (null means nodes are expanded until all leaves are pure)
+  rf_max_features: "sqrt", // Max features for Random Forest
   rf_bootstrap: true, // Bootstrap samples when building trees
   rf_min_samples_leaf: 1, // Minimum number of samples required to be at a leaf node
   rf_min_samples_split: 2, // Minimum number of samples required to split an internal node

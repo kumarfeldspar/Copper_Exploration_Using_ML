@@ -312,6 +312,7 @@ const TrainingForm = () => {
         rf_min_samples_leaf: parseInt(rf_min_samples_leaf),
         rf_min_samples_split: parseInt(rf_min_samples_split),
       };
+      console.log(modelParams);
 
       // Validate RandomForest parameters
       for (let param in modelParams) {
