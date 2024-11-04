@@ -1,10 +1,8 @@
-# GBM_MODEL.py
-
 import pandas as pd
 import numpy as np
 from sklearn.ensemble import GradientBoostingRegressor
-from sklearn.model_selection import cross_val_score, RepeatedKFold, train_test_split
-from sklearn.metrics import mean_squared_error
+from sklearn.model_selection import cross_val_score, RepeatedKFold
+from sklearn.metrics import mean_squared_error, r2_score
 import matplotlib
 import matplotlib.pyplot as plt
 import pickle
@@ -45,16 +43,26 @@ def gbmRakha3(fn, selectedInputHeaders, selectedOutputHeaders, n_estimators, max
         filename = 'gbm_model.sav'
         pickle.dump(model, open(filename, 'wb'))
 
-        # Calculate MSE
-        mse = mean_squared_error(y, model.predict(X))
+        # Predictions and MSE
+        predictions = model.predict(X)
+        mse = mean_squared_error(y, predictions)
+        r2 = r2_score(y, predictions)
         print(f"Mean Squared Error (MSE): {mse}")
+        print(f"R-squared (R²): {r2}")
+
+        # Regression line calculation
+        slope, intercept = np.polyfit(y, predictions, 1)
+        reg_line_eq = f"y = {slope:.2f}x + {intercept:.2f}"
+        print(f"Regression Line: {reg_line_eq}")
 
         # Plot Actual vs Predicted
         plt.figure()
-        plt.scatter(y, model.predict(X), color='purple')
+        plt.scatter(y, predictions, color='purple', label="Data Points")
+        plt.plot(y, slope * y + intercept, color='red', label=f"Regression Line: {reg_line_eq}")
         plt.xlabel("Actual Values")
         plt.ylabel("Predicted Values")
-        plt.title("GBM_MODEL: Actual vs Predicted")
+        plt.title(f"GBM Model: Actual vs Predicted\nR² = {r2:.2f}")
+        plt.legend()
         plt.tight_layout()
 
         # Save the plot
@@ -76,7 +84,7 @@ def gbmRakhaTest3(csvData, selectedInputHeaders, selectedOutputHeaders):
 
         # Read CSV data
         df = pd.read_csv(csvData)
-        df.columns = df.columns.str.strip()
+        df.columns = df.columns.str.strip()  # Strip whitespace from column names
 
         # Proceed with data processing
         df = df.loc[(df != 0).any(axis=1)]
@@ -93,12 +101,35 @@ def gbmRakhaTest3(csvData, selectedInputHeaders, selectedOutputHeaders):
         # Add predictions to the DataFrame
         df[f'Predicted_{selectedOutputHeaders[0]}'] = predictions
 
-        # Save the predictions
+        # Save the predictions to a CSV file
         outfile = 'gbm_model_predictions.csv'
         df.to_csv(outfile, index=False)
 
-        return outfile
+        # Calculate R² score
+        r2 = r2_score(y, predictions)
+        slope, intercept = np.polyfit(y, predictions, 1)
+        reg_line_eq = f"y = {slope:.2f}x + {intercept:.2f}"
+        print(f"R-squared (R²) on test data: {r2}")
+        print(f"Regression Line: {reg_line_eq}")
+
+        # Plot Actual vs Predicted
+        plt.figure()
+        plt.scatter(y, predictions, color='green', label="Data Points")
+        plt.plot(y, slope * y + intercept, color='red', label=f"Regression Line: {reg_line_eq}")
+        plt.xlabel("Actual Values")
+        plt.ylabel("Predicted Values")
+        plt.title(f"GBM Model Test: Actual vs Predicted\nR² = {r2:.2f}")
+        plt.legend()
+        plt.tight_layout()
+
+        # Save the plot to a temporary PNG file
+        temp_file = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
+        plt.savefig(temp_file.name)
+        plt.close()
+
+        # Return both the CSV file path and the PNG plot file path
+        return outfile, temp_file.name
 
     except Exception as e:
         print(f"Error in gbmRakhaTest3: {e}")
-        return None
+        return None, None

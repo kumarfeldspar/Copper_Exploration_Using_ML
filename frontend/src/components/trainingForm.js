@@ -113,16 +113,17 @@ const TrainingForm = () => {
       },
       {
         name: "rf_criterion",
-        label: "Criterion",
+        labelText: "Criterion",
         type: "select",
-        options: ["squared_error", "friedman_mse", "mae"],
+        // Updated options to include 'absolute_error' instead of 'mae'
+        options: ["squared_error", "friedman_mse", "absolute_error"],
       },
       { name: "rf_max_depth", label: "Max Depth", type: "number" },
       {
         name: "rf_max_features",
         label: "Max Features",
         type: "select",
-        options: ["auto", "sqrt", "log2", "None"],
+        options: ["log2", "sqrt", "None"],
       },
       {
         name: "rf_bootstrap",
@@ -311,6 +312,7 @@ const TrainingForm = () => {
         rf_min_samples_leaf: parseInt(rf_min_samples_leaf),
         rf_min_samples_split: parseInt(rf_min_samples_split),
       };
+      console.log(modelParams);
 
       // Validate RandomForest parameters
       for (let param in modelParams) {
@@ -346,7 +348,7 @@ const TrainingForm = () => {
       .then((url) => {
         // Handle successful response, e.g., display or download the training plot
         // For example, open the image in a new tab
-        window.open(url, "_blank");
+        // window.open(url, "_blank");
         toast.success("Training completed successfully.");
       })
       .catch((error) => {

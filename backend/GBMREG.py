@@ -1,10 +1,8 @@
-# GBMREG.py
-
 import pandas as pd
 import numpy as np
 from sklearn.ensemble import GradientBoostingRegressor
-from sklearn.model_selection import cross_val_score, RepeatedKFold, train_test_split
-from sklearn.metrics import mean_squared_error
+from sklearn.model_selection import cross_val_score, RepeatedKFold
+from sklearn.metrics import mean_squared_error, r2_score
 import matplotlib
 import matplotlib.pyplot as plt
 import pickle
@@ -15,13 +13,6 @@ matplotlib.use('agg')  # Use non-GUI backend
 def gbmRakha(fn, selectedInputHeaders, selectedOutputHeaders, n_estimators, max_depth, loss, criterion, learning_rate):
     try:
         # Read CSV input file
-        # fedf = pd.read_csv(fn)
-        # # Drop rows with all zeros
-        # fedf = fedf.loc[(fedf != 0).any(axis=1)]
-        # print(fedf.shape)
-        # fedf = fedf[(fedf[selectedOutputHeaders[0]] != 0).all(axis=1)]
-        # fedf = fedf.loc[:, selectedInputHeaders + selectedOutputHeaders]
-
         fedf = pd.read_csv(fn)
         # Drop rows with all zeros
         fedf = fedf.loc[(fedf != 0).any(axis=1)]
@@ -51,16 +42,25 @@ def gbmRakha(fn, selectedInputHeaders, selectedOutputHeaders, n_estimators, max_
         filename = 'gbmreg_model.sav'
         pickle.dump(model, open(filename, 'wb'))
 
-        # Calculate MSE
-        mse = mean_squared_error(y, model.predict(X))
+        # Calculate MSE and R^2
+        predictions = model.predict(X)
+        mse = mean_squared_error(y, predictions)
+        r2 = r2_score(y, predictions)
         print(f"Mean Squared Error (MSE): {mse}")
+        print(f"R^2 Score: {r2}")
 
-        # Plot Actual vs Predicted
+        # Calculate regression line equation (slope and intercept)
+        slope, intercept = np.polyfit(y, predictions, 1)
+        regression_eq = f"y = {slope:.4f}x + {intercept:.4f}"
+
+        # Plot Actual vs Predicted with regression line equation and R^2
         plt.figure()
-        plt.scatter(y, model.predict(X), color='green')
+        plt.scatter(y, predictions, color='green', label="Data points")
+        plt.plot(y, slope * y + intercept, color='blue', linestyle="--", label=f"{regression_eq}\n$R^2$ = {r2:.4f}")
         plt.xlabel("Actual Values")
         plt.ylabel("Predicted Values")
         plt.title("GBMREG: Actual vs Predicted")
+        plt.legend()
         plt.tight_layout()
 
         # Save the plot
@@ -80,13 +80,13 @@ def gbmRakhaTest(csvData, selectedInputHeaders, selectedOutputHeaders):
         filename = 'gbmreg_model.sav'
         model = pickle.load(open(filename, 'rb'))
 
+        # Read CSV data
         df = pd.read_csv(csvData)
-        # print columns names
-        print(df.columns)
+
         # Strip whitespace from column names
         df.columns = df.columns.str.strip()
 
-        # Proceed with data processing
+        # Data processing
         df = df.loc[(df != 0).any(axis=1)]
         df = df[df[selectedOutputHeaders[0]] != 0]
         df = df.loc[:, selectedInputHeaders + selectedOutputHeaders]
@@ -94,20 +94,39 @@ def gbmRakhaTest(csvData, selectedInputHeaders, selectedOutputHeaders):
         # Feature variables
         X = df.drop(selectedOutputHeaders, axis=1).to_numpy()
         y = df[selectedOutputHeaders].values.ravel()
-        print("hi")
 
         # Make predictions
         predictions = model.predict(X)
 
+        # Calculate R^2 and regression line equation
+        r2 = r2_score(y, predictions)
+        slope, intercept = np.polyfit(y, predictions, 1)
+        regression_eq = f"y = {slope:.4f}x + {intercept:.4f}"
+
         # Add predictions to the DataFrame
         df[f'Predicted_{selectedOutputHeaders[0]}'] = predictions
 
-        # Save the predictions
+        # Save the predictions to a CSV file
         outfile = 'gbmreg_predictions.csv'
         df.to_csv(outfile, index=False)
 
-        return outfile
+        # Plot Actual vs Predicted with regression line equation and R^2
+        plt.figure()
+        plt.scatter(y, predictions, color='green', label="Data points")
+        plt.plot(y, slope * y + intercept, color='blue', linestyle="--", label=f"{regression_eq}\n$R^2$ = {r2:.4f}")
+        plt.xlabel("Actual Values")
+        plt.ylabel("Predicted Values")
+        plt.title("GBMREG Test: Actual vs Predicted")
+        plt.legend()
+        plt.tight_layout()
+
+        # Save the plot
+        temp_file = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
+        plt.savefig(temp_file.name)
+        plt.close()
+
+        return outfile, temp_file.name
 
     except Exception as e:
         print(f"Error in gbmRakhaTest: {e}")
-        return None
+        return None, None

@@ -39,8 +39,9 @@ const initialState = {
 
   // Random Forest Specific Parameters
   rf_n_estimators: 100, // Number of estimators for Random Forest
-  rf_max_depth: null, // Maximum depth for Random Forest (null means nodes are expanded until all leaves are pure)
-  rf_max_features: "auto", // Max features for Random Forest
+  rf_criterion: "squared_error",
+  rf_max_depth: 2, // Maximum depth for Random Forest (null means nodes are expanded until all leaves are pure)
+  rf_max_features: "sqrt", // Max features for Random Forest
   rf_bootstrap: true, // Bootstrap samples when building trees
   rf_min_samples_leaf: 1, // Minimum number of samples required to be at a leaf node
   rf_min_samples_split: 2, // Minimum number of samples required to split an internal node
@@ -76,11 +77,16 @@ const estimationDataSlice = createSlice({
       })
       .addCase(testData.fulfilled, (state, { payload }) => {
         state.isTesting = false; // Set isTesting flag to false when testing is complete
-        // Since the frontend handles the blob URL directly, no need to update the state here
+        // print payload
+        const pngFileKey = Object.keys(payload).find((key) =>
+          key.endsWith(".png")
+        );
+        if (pngFileKey) {
+          state.testPlot = payload[pngFileKey];
+        }
       })
       .addCase(testData.rejected, (state, { payload }) => {
         state.isTesting = false; // Set isTesting flag to false if testing fails
-        console.error(payload); // Log the error payload for debugging
         toast.error("Testing failed. Please try again."); // Display an error toast notification
       })
       // Handle the async actions for training data
