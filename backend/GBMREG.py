@@ -80,13 +80,13 @@ def gbmRakhaTest(csvData, selectedInputHeaders, selectedOutputHeaders):
         filename = 'gbmreg_model.sav'
         model = pickle.load(open(filename, 'rb'))
 
+        # Read CSV data
         df = pd.read_csv(csvData)
-        # print columns names
-        print(df.columns)
+
         # Strip whitespace from column names
         df.columns = df.columns.str.strip()
 
-        # Proceed with data processing
+        # Data processing
         df = df.loc[(df != 0).any(axis=1)]
         df = df[df[selectedOutputHeaders[0]] != 0]
         df = df.loc[:, selectedInputHeaders + selectedOutputHeaders]
@@ -94,7 +94,6 @@ def gbmRakhaTest(csvData, selectedInputHeaders, selectedOutputHeaders):
         # Feature variables
         X = df.drop(selectedOutputHeaders, axis=1).to_numpy()
         y = df[selectedOutputHeaders].values.ravel()
-        print("hi")
 
         # Make predictions
         predictions = model.predict(X)
@@ -102,12 +101,25 @@ def gbmRakhaTest(csvData, selectedInputHeaders, selectedOutputHeaders):
         # Add predictions to the DataFrame
         df[f'Predicted_{selectedOutputHeaders[0]}'] = predictions
 
-        # Save the predictions
+        # Save the predictions to a CSV file
         outfile = 'gbmreg_predictions.csv'
         df.to_csv(outfile, index=False)
 
-        return outfile
+        # Plot Actual vs Predicted
+        plt.figure()
+        plt.scatter(y, predictions, color='green')
+        plt.xlabel("Actual Values")
+        plt.ylabel("Predicted Values")
+        plt.title("GBMREG Test: Actual vs Predicted")
+        plt.tight_layout()
+
+        # Save the plot
+        temp_file = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
+        plt.savefig(temp_file.name)
+        plt.close()
+
+        return outfile, temp_file.name
 
     except Exception as e:
         print(f"Error in gbmRakhaTest: {e}")
-        return None
+        return None, None

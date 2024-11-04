@@ -8,6 +8,10 @@ from Random_Forest import rf3, rfTest3
 import json
 import os
 import tempfile
+import zipfile
+import os
+from flask import jsonify, send_file, request
+from io import BytesIO
 
 app = Flask(__name__)
 CORS(app)
@@ -20,29 +24,25 @@ def test_data():
         model = request.form['model']
         selectedInputHeaders = request.form.getlist('selectedInputHeaders')
         selectedOutputHeaders = request.form.getlist('selectedOutputHeaders')
-        print(selectedInputHeaders, selectedOutputHeaders)
+        
+        # Ensure headers are correctly formatted
         selectedInputHeaders = request.form['selectedInputHeaders'].split(',')
         selectedOutputHeaders = request.form['selectedOutputHeaders'].split(',')
-        # print(selectedInputHeaders,outputHeaders)
-        
-        # Extract model-specific testing parameters if any
+
+        # Determine the model type and call the appropriate test function
         if model == "GBMREG":
-            # Add any GBMREG-specific testing parameters here if needed
-            # Assuming GBMREG does not require additional testing parameters
-            output = gbmRakhaTest(csvData, selectedInputHeaders, selectedOutputHeaders)
+            output_csv, output_img = gbmRakhaTest(csvData, selectedInputHeaders, selectedOutputHeaders)
         elif model == "GBM_MODEL":
-            # Add any GBM_MODEL-specific testing parameters here if needed
-            # Assuming GBM_MODEL does not require additional testing parameters
-            output = gbmRakhaTest3(csvData, selectedInputHeaders, selectedOutputHeaders)
+            output_csv, output_img = gbmRakhaTest3(csvData, selectedInputHeaders, selectedOutputHeaders)
         elif model == "RandomForest":
-            # Extract Random Forest specific testing parameters
+            # Random Forest-specific testing parameters
             rf_t1 = request.form.get('rf_t1', default=None)
             rf_t2 = request.form.get('rf_t2', default=None)
             rf_t3 = request.form.get('rf_t3', default=None)
             rf_t4 = request.form.get('rf_t4', default=None)
             rf_t5 = request.form.get('rf_t5', default=None)
             rf_t6 = request.form.get('rf_t6', default=None)
-            output = rfTest3(
+            output_csv, output_img = rfTest3(
                 csvData, 
                 selectedInputHeaders, 
                 selectedOutputHeaders, 
@@ -51,30 +51,29 @@ def test_data():
         else:
             return jsonify({'result': 'Unsupported model type'}), 400
 
-        if not output:
+        if not output_csv or not output_img:
             return jsonify({'result': 'Processing failed'}), 500
 
-        # Determine the file type based on the output
-        if output.endswith('.csv'):
-            print(output)
-            return send_file(
-                output,
-                mimetype='text/csv',
-                as_attachment=True,
-                download_name='test_results.csv'
-            )
-        elif output.endswith('.png'):
-            return send_file(
-                output,
-                mimetype='image/png',
-                as_attachment=True,
-                download_name='test_plot.png'
-            )
-        else:
-            return jsonify({'result': 'Unknown output format'}), 400
+        # Create a zip file in memory
+        memory_file = BytesIO()
+        with zipfile.ZipFile(memory_file, 'w') as zipf:
+            zipf.write(output_csv, os.path.basename(output_csv))
+            zipf.write(output_img, os.path.basename(output_img))
+
+        # Move pointer to the beginning of the BytesIO buffer
+        memory_file.seek(0)
+
+        # Send the zip file as the response
+        return send_file(
+            memory_file,
+            mimetype='application/zip',
+            as_attachment=True,
+            download_name='test_results.zip'
+        )
 
     except Exception as e:
-        return jsonify({'result': str(e)}), 500
+        print(f"Error in test_data: {e}")
+        return jsonify({'result': 'Server error'}), 500
 
 @app.route('/train', methods=['POST'])
 def train_data():
@@ -152,9 +151,11 @@ def train_data():
             # Extract Random Forest specific parameters
             rf_n_estimators = int(request.form.get('rf_n_estimators', 100))
             rf_criterion = request.form.get('rf_criterion', 'squared_error')
-            rf_max_depth = request.form.get('rf_max_depth', None)
+            rf_max_depth = request.form.get('rf_max_depth', 20)
             rf_max_depth = int(rf_max_depth) if rf_max_depth else None
-            rf_max_features = request.form.get('rf_max_features', 'auto')
+            if rf_max_features == "None":
+                rf_max_features = None
+            rf_max_features = request.form.get('rf_max_features', 'log2')
             rf_bootstrap = request.form.get('rf_bootstrap', 'True') == 'True'
             rf_min_samples_leaf = int(request.form.get('rf_min_samples_leaf', 1))
             rf_min_samples_split = int(request.form.get('rf_min_samples_split', 2))
@@ -185,7 +186,7 @@ def train_data():
                 training_result,
                 mimetype='image/png',
                 as_attachment=True,
-                download_name='gbmreg_training_plot.png'
+                download_name='Random_Forest_training_plot.png'
             )
             
         else:

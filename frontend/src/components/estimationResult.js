@@ -179,6 +179,7 @@
 import React, { useState, useEffect } from "react";
 import { useSelector } from "react-redux";
 import Wrapper from "../Wrappers/ParametersForm";
+import { use } from "bcrypt/promises";
 
 // The EstimationResult component displays either the training or test plot based on user interaction
 const EstimationResult = () => {
@@ -192,6 +193,14 @@ const EstimationResult = () => {
 
   // State to hold the current plot URL based on selection
   const [currentPlot, setCurrentPlot] = useState(trainingPlot);
+
+  useEffect(() => {
+    if (showTestPlot && testPlot) {
+      setCurrentPlot(testPlot);
+    } else {
+      setCurrentPlot(trainingPlot);
+    }
+  }, [showTestPlot, trainingPlot, testPlot]);
 
   // Effect to update `currentPlot` based on `showTestPlot` and plot availability
   useEffect(() => {

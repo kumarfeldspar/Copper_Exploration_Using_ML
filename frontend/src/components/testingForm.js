@@ -13,7 +13,6 @@ import FormRowSelect from "./FormRowSelect";
 const TestingForm = () => {
   const dispatch = useDispatch();
 
-  // Extract necessary state variables from Redux store
   const {
     model,
     selectedInputHeaders,
@@ -31,10 +30,8 @@ const TestingForm = () => {
   const [csvData, setCSVData] = useState("");
   const [headersList, setHeadersList] = useState([]);
 
-  // Define available models
   const modelList = ["GBMREG", "GBM_MODEL", "RandomForest"];
 
-  // Define model-specific testing parameters structure
   const modelTestParameters = {
     RandomForest: [
       { name: "rf_t1", label: "t1", type: "number" },
@@ -159,13 +156,20 @@ const TestingForm = () => {
 
     dispatch(testData(formData))
       .unwrap()
-      .then((url) => {
-        const link = document.createElement("a");
-        link.href = url;
-        link.setAttribute("download", "test_results.csv");
-        document.body.appendChild(link);
-        link.click();
-        link.parentNode.removeChild(link);
+      .then((fileUrls) => {
+        console.log(fileUrls);
+
+        // Iterate over each file in the fileUrls object
+        Object.entries(fileUrls).forEach(([filename, fileUrl]) => {
+          // Create an anchor element for each file
+          const link = document.createElement("a");
+          link.href = fileUrl;
+          link.setAttribute("download", filename); // Set the filename for the download
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link); // Remove the link element after triggering download
+        });
+
         toast.success("Testing completed successfully.");
       })
       .catch((error) => {
@@ -236,7 +240,7 @@ const TestingForm = () => {
               type={param.type}
               name={param.name}
               labelText={param.label}
-              value={eval(param.name)} // Use eval or replace with specific state variables
+              value={eval(param.name)}
               handleChange={handleInput}
             />
           ))}

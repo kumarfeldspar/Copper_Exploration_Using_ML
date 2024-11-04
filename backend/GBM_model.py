@@ -76,7 +76,7 @@ def gbmRakhaTest3(csvData, selectedInputHeaders, selectedOutputHeaders):
 
         # Read CSV data
         df = pd.read_csv(csvData)
-        df.columns = df.columns.str.strip()
+        df.columns = df.columns.str.strip()  # Strip whitespace from column names
 
         # Proceed with data processing
         df = df.loc[(df != 0).any(axis=1)]
@@ -93,12 +93,26 @@ def gbmRakhaTest3(csvData, selectedInputHeaders, selectedOutputHeaders):
         # Add predictions to the DataFrame
         df[f'Predicted_{selectedOutputHeaders[0]}'] = predictions
 
-        # Save the predictions
+        # Save the predictions to a CSV file
         outfile = 'gbm_model_predictions.csv'
         df.to_csv(outfile, index=False)
 
-        return outfile
+        # Plot Actual vs Predicted
+        plt.figure()
+        plt.scatter(y, predictions, color='green')
+        plt.xlabel("Actual Values")
+        plt.ylabel("Predicted Values")
+        plt.title("GBM Model Test: Actual vs Predicted")
+        plt.tight_layout()
+
+        # Save the plot to a temporary PNG file
+        temp_file = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
+        plt.savefig(temp_file.name)
+        plt.close()
+
+        # Return both the CSV file path and the PNG plot file path
+        return outfile, temp_file.name
 
     except Exception as e:
         print(f"Error in gbmRakhaTest3: {e}")
-        return None
+        return None, None

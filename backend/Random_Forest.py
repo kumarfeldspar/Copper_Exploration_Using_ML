@@ -61,12 +61,12 @@ def rf3(csvData, selectedInputHeaders, selectedOutputHeaders, params,split_param
         X = df[selectedInputHeaders].values
         y = df[selectedOutputHeaders].values.ravel()
 
-        # Initialize the model with parameters
+      # Initialize the model with parameters
         regr = RandomForestRegressor(
             n_estimators=params.get('n_estimators', 100),
-            criterion=params.get('criterion', 'squared_error'),
-            max_depth=params.get('max_depth', None),
-            max_features=params.get('max_features', 'auto'),
+            criterion=params.get('criterion', 'squared_error'),  # Corrected criterion
+            max_depth=params.get('max_depth', 20),
+            max_features=params.get('max_features', 'sqrt'),     # Corrected max_features
             bootstrap=params.get('bootstrap', True),
             min_samples_leaf=params.get('min_samples_leaf', 1),
             min_samples_split=params.get('min_samples_split', 2),
@@ -100,9 +100,10 @@ def rf3(csvData, selectedInputHeaders, selectedOutputHeaders, params,split_param
         return temp_file.name
 
     except Exception as e:
-        print(f"Error in rf3: {e}")
-        return None
-
+        error_message="Error in rf3: {e}"
+        print(error_message)
+        return error_message
+    
 def rfTest3(csvData, selectedInputHeaders, selectedOutputHeaders, rf_t1, rf_t2, rf_t3, rf_t4, rf_t5, rf_t6):
     try:
         # Load the trained model
@@ -111,6 +112,7 @@ def rfTest3(csvData, selectedInputHeaders, selectedOutputHeaders, rf_t1, rf_t2, 
 
         # Read CSV data
         df = pd.read_csv(csvData)
+        df.columns = df.columns.str.strip()  # Strip whitespace from column names
 
         # Feature variables
         X = df[selectedInputHeaders].values
@@ -119,17 +121,33 @@ def rfTest3(csvData, selectedInputHeaders, selectedOutputHeaders, rf_t1, rf_t2, 
         predictions = regr.predict(X)
 
         # Add predictions to the DataFrame
-        df['Predicted_' + selectedOutputHeaders[0]] = predictions
+        df[f'Predicted_{selectedOutputHeaders[0]}'] = predictions
 
-        # Optionally, you can incorporate rf_t1 to rf_t6 into predictions or further processing
-        # For example, you might adjust predictions based on these parameters
-
-        # Save the predictions
+        # Save the predictions to a CSV file
         outfile = 'rf_predictions.csv'
         df.to_csv(outfile, index=False)
 
-        return outfile
+        # Plot Actual vs Predicted if actual values are available
+        if selectedOutputHeaders[0] in df.columns:
+            y = df[selectedOutputHeaders[0]].values
+            plt.figure()
+            plt.scatter(y, predictions, color='blue')
+            plt.xlabel("Actual Values")
+            plt.ylabel("Predicted Values")
+            plt.title("Random Forest Test: Actual vs Predicted")
+            plt.tight_layout()
+
+            # Save the plot to a temporary PNG file
+            temp_file = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
+            plt.savefig(temp_file.name)
+            plt.close()
+
+            # Return both the CSV file path and the PNG plot file path
+            return outfile, temp_file.name
+        else:
+            print("Actual values not provided in CSV data. Only predictions CSV will be returned.")
+            return outfile, None
 
     except Exception as e:
         print(f"Error in rfTest3: {e}")
-        return None
+        return None, None

@@ -10,7 +10,10 @@ const NavBar = () => {
       <div className="nav-center nav-image">
         {/* This div contains the application title. */}
         <div>
-          <h3 className="logo-text">Copper Ore Grade Estimation</h3>{" "}
+          <h4 className="logo-text" style={{ textAlign: "center" }}>
+            Development of AI Based integrated system for exploration targeting
+            of copper deposits
+          </h4>
           {/* Display the title or logo text */}
         </div>
       </div>

@@ -76,11 +76,16 @@ const estimationDataSlice = createSlice({
       })
       .addCase(testData.fulfilled, (state, { payload }) => {
         state.isTesting = false; // Set isTesting flag to false when testing is complete
-        // Since the frontend handles the blob URL directly, no need to update the state here
+        // print payload
+        const pngFileKey = Object.keys(payload).find((key) =>
+          key.endsWith(".png")
+        );
+        if (pngFileKey) {
+          state.testPlot = payload[pngFileKey];
+        }
       })
       .addCase(testData.rejected, (state, { payload }) => {
         state.isTesting = false; // Set isTesting flag to false if testing fails
-        console.error(payload); // Log the error payload for debugging
         toast.error("Testing failed. Please try again."); // Display an error toast notification
       })
       // Handle the async actions for training data
