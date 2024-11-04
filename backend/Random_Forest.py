@@ -22,8 +22,8 @@ def rf3(csvData, selectedInputHeaders, selectedOutputHeaders, params, split_para
         # Initialize the model with parameters
         regr = RandomForestRegressor(
             n_estimators=params.get('n_estimators', 100),
-            criterion=params.get('criterion', 'squared_error'),  # Corrected criterion
-            max_depth=params.get('max_depth', None),
+            criterion=params.get('criterion', 'squared_error'),  
+            max_depth=params.get('max_depth', 20),
             max_features=params.get('max_features', 'sqrt'),     # Corrected max_features
             bootstrap=params.get('bootstrap', True),
             min_samples_leaf=params.get('min_samples_leaf', 1),

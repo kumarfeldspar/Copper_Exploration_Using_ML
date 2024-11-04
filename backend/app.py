@@ -76,7 +76,7 @@ def test_data():
         )
 
     except Exception as e:
-        print(f"Error in test_data: {e}")
+        # print(f"Error in test_data: {e}")
         traceback.print_exc()
         return jsonify({'result': 'Server error'}), 500
 
