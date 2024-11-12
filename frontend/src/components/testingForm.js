@@ -1,150 +1,254 @@
 import React, { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import FormRow from "./FormRow"; // Import the FormRow component for form input fields
-import Wrapper from "../Wrappers/ParametersForm"; // Import the Wrapper component for styling
+import FormRow from "./FormRow";
+import Wrapper from "../Wrappers/ParametersForm";
 import {
   handleChange,
   testData,
-} from "../features/estimationData/estimationDataSlice"; // Import Redux actions
-import { toast } from "react-toastify"; // Import toast for displaying notifications
+} from "../features/estimationData/estimationDataSlice";
+import { toast } from "react-toastify";
+import MultiSelectDropdown from "./multiselectDropdown";
+import FormRowSelect from "./FormRowSelect";
 
-// The TestingForm component handles the testing process, including uploading a CSV file,
-// parsing the file, and submitting the data for testing.
 const TestingForm = () => {
-  // Extract necessary state variables from the Redux store's estimationData slice
+  const dispatch = useDispatch();
+
   const {
-    t1,
-    t2,
-    t3,
-    t4,
-    t5,
-    t6,
-    isTesting,
+    model,
     selectedInputHeaders,
     selectedOutputHeaders,
+    isTesting,
+    params, // Updated to store parameters as an object
+    // split_params can be added here if needed in the future
   } = useSelector((store) => store.estimationData);
-  const dispatch = useDispatch(); // Get the dispatch function to send actions to the Redux store
 
-  const [csvFile, setCSVFile] = useState(null); // State to hold the uploaded CSV file
-  const [csvData, setCSVData] = useState([]); // State to hold the parsed CSV data
+  const [csvFile, setCSVFile] = useState(null);
+  const [csvData, setCSVData] = useState("");
+  const [headersList, setHeadersList] = useState([]);
 
-  // Handle changes to input fields, updating the Redux store
-  const handleInput = (e) => {
-    const name = e.target.name; // Get the name of the input field
-    const value = e.target.value; // Get the value entered by the user
-    dispatch(handleChange({ name, value })); // Dispatch the handleChange action to update the store
+  const modelList = ["GBMREG", "GBM_MODEL", "RandomForest"];
+
+  const modelTestParameters = {
+    RandomForest: [
+      // { name: "rf_t1", label: "t1", type: "number" },
+      // { name: "rf_t2", label: "t2", type: "number" },
+      // { name: "rf_t3", label: "t3", type: "number" },
+      // { name: "rf_t4", label: "t4", type: "number" },
+      // { name: "rf_t5", label: "t5", type: "number" },
+      // { name: "rf_t6", label: "t6", type: "number" },
+    ],
+    GBMREG: [],
+    GBM_MODEL: [],
   };
 
-  // Handle changes to the file input field when a CSV file is selected
+  const handleInput = (e) => {
+    const { name, value } = e.target;
+
+    // Check if the input is a parameter (e.g., rf_t1)
+    if (name.startsWith("rf_t")) {
+      const parsedValue = parseFloat(value);
+      const finalValue = isNaN(parsedValue) ? "" : parsedValue;
+      dispatch(
+        handleChange({
+          name: "params",
+          value: { ...params, [name]: finalValue },
+        })
+      );
+    } else {
+      // For other inputs like model selection
+      dispatch(handleChange({ name, value }));
+    }
+  };
+
   const handleFileChange = (event) => {
-    const file = event.target.files[0]; // Get the first selected file
-    setCSVFile(file); // Update the local state with the selected file
-    console.log(file); // Log the file object for debugging
+    const file = event.target.files[0];
+    setCSVFile(file);
 
     if (file) {
-      const reader = new FileReader(); // Create a new FileReader to read the file content
+      const reader = new FileReader();
       reader.onload = (e) => {
-        const csvText = e.target.result; // Get the file content as text
-        setCSVData(csvText); // Update the local state with the CSV content
+        const csvText = e.target.result;
+        setCSVData(csvText);
+
+        const lines = csvText.split("\n");
+        const headers = lines[0].split(",").map((header) => header.trim());
+        setHeadersList(headers);
       };
-      reader.readAsText(file); // Read the file as text
+      reader.readAsText(file);
     }
   };
 
-  // Parse the CSV data into an array of objects based on the type (Head or Tail)
   const parseCSV = (csvText, type) => {
     if (csvText.length === 0) {
-      return; // Exit if the CSV text is empty
+      toast.error("CSV file is empty.");
+      return;
     }
 
-    const lines = csvText.split("\n"); // Split the CSV text into lines
-    const headers = lines[0].split(","); // Extract headers from the first line
+    const lines = csvText.split("\n");
+    const headers = lines[0].split(",");
     const parsedData = [];
 
-    // Determine the start and end index based on whether 'Head' or 'Tail' is selected
     const startIndex = type === "Head" ? 1 : Math.max(1, lines.length - 11);
     const endIndex =
       type === "Head" ? Math.min(11, lines.length) : lines.length;
 
     for (let i = startIndex; i < endIndex; i++) {
-      const currentLine = lines[i].split(","); // Split each line into values
+      const currentLine = lines[i].split(",");
+
       if (currentLine.length === headers.length) {
         const row = {};
         for (let j = 0; j < headers.length; j++) {
-          row[headers[j].trim()] = currentLine[j].trim(); // Create an object with header-value pairs
+          row[headers[j].trim()] = currentLine[j].trim();
         }
-        parsedData.push(row); // Add the row object to the parsedData array
+        parsedData.push(row);
       }
     }
-    dispatch(handleChange({ name: "parsedData", value: parsedData })); // Dispatch an action to update parsedData in the Redux store
+
+    dispatch(handleChange({ name: "parsedData", value: parsedData }));
+    toast.success(`Displayed ${type} of CSV file.`);
   };
 
-  // Handle form submission, validating the input fields before dispatching the testData action
   const handleSubmit = (e) => {
-    e.preventDefault(); // Prevent the default form submission behavior
+    e.preventDefault();
 
-    // Check if all required inputs and the CSV file are provided
-    if (!t1 || !t2 || !t3 || !t4 || !t5 || !t6 || !csvFile) {
-      toast.error("Please enter all parameters"); // Show an error message if any input is missing
+    if (
+      !selectedInputHeaders.length ||
+      !selectedOutputHeaders.length ||
+      !csvFile ||
+      !model
+    ) {
+      toast.error("Please enter all required fields.");
       return;
     }
 
-    // Create a FormData object to hold the form inputs and CSV file
+    let paramsObject = {};
+
+    if (model === "RandomForest") {
+      paramsObject = { ...params };
+
+      // Validate that all parameters are provided and are numbers
+      const paramEntries = Object.entries(paramsObject);
+      for (let [key, value] of paramEntries) {
+        if (value === undefined || value === "" || isNaN(value)) {
+          toast.error(`Please provide a valid value for ${key}.`);
+          return;
+        }
+      }
+    }
+
     const formData = new FormData();
-    formData.append("t1", t1);
-    formData.append("t2", t2);
-    formData.append("t3", t3);
-    formData.append("t4", t4);
-    formData.append("t5", t5);
-    formData.append("t6", t6);
-    formData.append("selectedInputHeaders", selectedInputHeaders);
-    formData.append("selectedOutputHeaders", selectedOutputHeaders);
+    formData.append("model", model);
+    formData.append("selectedInputHeaders", selectedInputHeaders.join(","));
+    formData.append("selectedOutputHeaders", selectedOutputHeaders.join(","));
     formData.append("csvData", csvFile);
 
-    // Dispatch the testData action to submit the formData for testing
-    dispatch(testData(formData));
+    // Append params as a JSON string if available
+    if (Object.keys(paramsObject).length > 0) {
+      formData.append("params", JSON.stringify(paramsObject));
+    }
+
+    // If split_params are required in the future, append them similarly
+    // formData.append("split_params", JSON.stringify(splitParams));
+
+    dispatch(testData(formData))
+      .unwrap()
+      .then((fileUrls) => {
+        console.log(fileUrls);
+
+        // Iterate over each file in the fileUrls object
+        Object.entries(fileUrls).forEach(([filename, fileUrl]) => {
+          // Create an anchor element for each file
+          const link = document.createElement("a");
+          link.href = fileUrl;
+          link.setAttribute("download", filename); // Set the filename for the download
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link); // Remove the link element after triggering download
+        });
+
+        toast.success("Testing completed successfully.");
+      })
+      .catch((error) => {
+        toast.error(`Testing failed: ${error.result}`);
+      });
   };
 
   return (
     <Wrapper>
-      <form className="form form-row">
-        <h3>Testing Data</h3> {/* Section header for the form */}
-        {/* File input for uploading the CSV file */}
+      <form className="form form-row" onSubmit={handleSubmit}>
+        <h3>Testing Data</h3>
         <FormRow
           name="CSV File"
           type="file"
           handleChange={handleFileChange}
           acceptFormat=".csv"
         />
-        {/* Buttons to parse the head or tail of the CSV file */}
-        <div className="btn-container ">
-         { (csvFile == null) ?<></> : <>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => parseCSV(csvData, "Head")}
-          >
-            Display Head
-          </button><button
-            type="button"
-            className="btn"
-            onClick={() => parseCSV(csvData, "Tail")}
-          >
-              Display Tail
-            </button>
-            </>}
+
+        <div className="btn-container">
+          {csvFile && (
+            <>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => parseCSV(csvData, "Head")}>
+                Display Head
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => parseCSV(csvData, "Tail")}>
+                Display Tail
+              </button>
+            </>
+          )}
         </div>
+
         <div className="form-center">
-          {/* Additional form inputs or elements can be added here */}
+          <MultiSelectDropdown
+            name="Input Parameters"
+            options={headersList}
+            targetList="selectedInputHeaders"
+            onChange={(targetList, headers) =>
+              dispatch(handleChange({ name: targetList, value: headers }))
+            }
+          />
+
+          <MultiSelectDropdown
+            name="Output Parameters"
+            options={headersList}
+            targetList="selectedOutputHeaders"
+            onChange={(targetList, headers) =>
+              dispatch(handleChange({ name: targetList, value: headers }))
+            }
+          />
+
+          <FormRowSelect
+            labelText="Select Model"
+            name="model"
+            value={model}
+            list={modelList}
+            handleChange={handleInput}
+          />
+
+          {/* Dynamically render parameter inputs based on the selected model */}
+          {modelTestParameters[model].map((param) => (
+            <FormRow
+              key={param.name}
+              type={param.type}
+              name={param.name}
+              labelText={param.label}
+              value={params[param.name] || ""}
+              handleChange={handleInput}
+            />
+          ))}
         </div>
-        {/* Submit button for the form */}
-        <button type="submit" className="btn btn-block" onClick={handleSubmit}>
-          {isTesting ? "Testing..." : "Test"}{" "}
-          {/* Button text changes based on the isTesting state */}
+
+        <button type="submit" className="btn btn-block" disabled={isTesting}>
+          {isTesting ? "Testing..." : "Test"}
         </button>
       </form>
     </Wrapper>
   );
 };
 
-export default TestingForm; // Export the TestingForm component as the default export
+export default TestingForm;
