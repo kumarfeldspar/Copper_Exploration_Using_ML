@@ -6,6 +6,9 @@ import TestingForm from "./testingForm"; // Import the TestingForm component for
 import TrainingForm from "./trainingForm"; // Import the TrainingForm component for training-related inputs
 import EstimationResult from "./estimationResult"; // Import the EstimationResult component to display results
 
+
+//TITLE : Development of AI Based integrated system for exploration targeting of copper deposits
+
 // The Home component is the main container component that combines various other components to form the homepage
 const Home = () => {
   // Use the useSelector hook to extract the parsedData from the Redux store's estimationData slice.
