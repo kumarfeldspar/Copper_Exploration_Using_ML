@@ -31,10 +31,10 @@ const initialState = {
   gbm_model_criterion: "friedman_mse", // Criterion for GBM_MODEL
 
   // GBMREG Parameters
-  gbmreg_n_estimators: 50, // Number of estimators for GBMREG
-  gbmreg_max_depth: 20, // Maximum depth for GBMREG
+  gbmreg_n_estimators: 100, // Number of estimators for GBMREG
+  gbmreg_max_depth: 10, // Maximum depth for GBMREG
   gbmreg_loss: "absolute_error", // Loss function for GBMREG
-  gbmreg_learning_rate: 0.4, // Learning rate for GBMREG
+  gbmreg_learning_rate: 0.3, // Learning rate for GBMREG
   gbmreg_criterion: "friedman_mse", // Criterion for GBMREG
 
   // Random Forest Specific Parameters
