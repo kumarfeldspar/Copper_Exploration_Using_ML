@@ -26,7 +26,7 @@ const TestingForm = () => {
   const [csvData, setCSVData] = useState("");
   const [headersList, setHeadersList] = useState([]);
 
-  const modelList = ["GBMREG", "GBM_MODEL", "RandomForest"];
+  const modelList = ["GBMREG", "RandomForest"];
 
   const modelTestParameters = {
     RandomForest: [
@@ -38,7 +38,6 @@ const TestingForm = () => {
       // { name: "rf_t6", label: "t6", type: "number" },
     ],
     GBMREG: [],
-    GBM_MODEL: [],
   };
 
   const handleInput = (e) => {
