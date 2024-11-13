@@ -55,7 +55,8 @@ const TrainingForm = () => {
   const [headersList, setHeadersList] = useState([]);
 
   // Define available models
-  const modelList = ["GBMREG", "GBM_MODEL", "RandomForest"];
+  // const modelList = ["GBMREG", "GBM_MODEL", "RandomForest"];
+  const modelList = ["GBMREG", "RandomForest"];
 
   // Define model-specific parameters structure
   const modelParameters = {

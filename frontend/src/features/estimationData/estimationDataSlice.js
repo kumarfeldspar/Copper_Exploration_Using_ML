@@ -31,16 +31,16 @@ const initialState = {
   gbm_model_criterion: "friedman_mse", // Criterion for GBM_MODEL
 
   // GBMREG Parameters
-  gbmreg_n_estimators: 40, // Number of estimators for GBMREG
-  gbmreg_max_depth: 20, // Maximum depth for GBMREG
+  gbmreg_n_estimators: 100, // Number of estimators for GBMREG
+  gbmreg_max_depth: 10, // Maximum depth for GBMREG
   gbmreg_loss: "absolute_error", // Loss function for GBMREG
-  gbmreg_learning_rate: 0.4, // Learning rate for GBMREG
+  gbmreg_learning_rate: 0.3, // Learning rate for GBMREG
   gbmreg_criterion: "friedman_mse", // Criterion for GBMREG
 
   // Random Forest Specific Parameters
-  rf_n_estimators: 10, // Number of estimators for Random Forest
+  rf_n_estimators: 20, // Number of estimators for Random Forest
   rf_criterion: "squared_error",
-  rf_max_depth: 10, // Maximum depth for Random Forest (null means nodes are expanded until all leaves are pure)
+  rf_max_depth: 20, // Maximum depth for Random Forest (null means nodes are expanded until all leaves are pure)
   rf_max_features: "sqrt", // Max features for Random Forest
   rf_bootstrap: true, // Bootstrap samples when building trees
   rf_min_samples_leaf: 1, // Minimum number of samples required to be at a leaf node
