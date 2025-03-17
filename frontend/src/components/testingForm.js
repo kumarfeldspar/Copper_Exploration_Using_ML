@@ -12,17 +12,16 @@ import FormRowSelect from "./FormRowSelect";
 
 const TestingForm = () => {
   const dispatch = useDispatch();
-
   const {
     model,
     selectedInputHeaders,
     selectedOutputHeaders,
     isTesting,
-    params, // Updated to store parameters as an object
-    // split_params can be added here if needed in the future
+    params,
+    csvFile, // CSV file now comes from Redux
+    csvTestFile,
   } = useSelector((store) => store.estimationData);
 
-  const [csvFile, setCSVFile] = useState(null);
   const [csvData, setCSVData] = useState("");
   const [headersList, setHeadersList] = useState([]);
 
@@ -30,20 +29,13 @@ const TestingForm = () => {
 
   const modelTestParameters = {
     RandomForest: [
-      // { name: "rf_t1", label: "t1", type: "number" },
-      // { name: "rf_t2", label: "t2", type: "number" },
-      // { name: "rf_t3", label: "t3", type: "number" },
-      // { name: "rf_t4", label: "t4", type: "number" },
-      // { name: "rf_t5", label: "t5", type: "number" },
-      // { name: "rf_t6", label: "t6", type: "number" },
+      // You can add parameter definitions here if needed.
     ],
     GBMREG: [],
   };
 
   const handleInput = (e) => {
     const { name, value } = e.target;
-
-    // Check if the input is a parameter (e.g., rf_t1)
     if (name.startsWith("rf_t")) {
       const parsedValue = parseFloat(value);
       const finalValue = isNaN(parsedValue) ? "" : parsedValue;
@@ -54,21 +46,20 @@ const TestingForm = () => {
         })
       );
     } else {
-      // For other inputs like model selection
       dispatch(handleChange({ name, value }));
     }
   };
 
   const handleFileChange = (event) => {
     const file = event.target.files[0];
-    setCSVFile(file);
-
+    // Save CSV file in Redux store
+    dispatch(handleChange({ name: "csvFile", value: file }));
+    dispatch(handleChange({name: "csvTestFile", value: file}));
     if (file) {
       const reader = new FileReader();
       reader.onload = (e) => {
         const csvText = e.target.result;
         setCSVData(csvText);
-
         const lines = csvText.split("\n");
         const headers = lines[0].split(",").map((header) => header.trim());
         setHeadersList(headers);
@@ -86,14 +77,12 @@ const TestingForm = () => {
     const lines = csvText.split("\n");
     const headers = lines[0].split(",");
     const parsedData = [];
-
     const startIndex = type === "Head" ? 1 : Math.max(1, lines.length - 11);
     const endIndex =
       type === "Head" ? Math.min(11, lines.length) : lines.length;
 
     for (let i = startIndex; i < endIndex; i++) {
       const currentLine = lines[i].split(",");
-
       if (currentLine.length === headers.length) {
         const row = {};
         for (let j = 0; j < headers.length; j++) {
@@ -124,10 +113,7 @@ const TestingForm = () => {
 
     if (model === "RandomForest") {
       paramsObject = { ...params };
-
-      // Validate that all parameters are provided and are numbers
-      const paramEntries = Object.entries(paramsObject);
-      for (let [key, value] of paramEntries) {
+      for (let [key, value] of Object.entries(paramsObject)) {
         if (value === undefined || value === "" || isNaN(value)) {
           toast.error(`Please provide a valid value for ${key}.`);
           return;
@@ -141,30 +127,21 @@ const TestingForm = () => {
     formData.append("selectedOutputHeaders", selectedOutputHeaders.join(","));
     formData.append("csvData", csvFile);
 
-    // Append params as a JSON string if available
     if (Object.keys(paramsObject).length > 0) {
       formData.append("params", JSON.stringify(paramsObject));
     }
 
-    // If split_params are required in the future, append them similarly
-    // formData.append("split_params", JSON.stringify(splitParams));
-
     dispatch(testData(formData))
       .unwrap()
       .then((fileUrls) => {
-        console.log(fileUrls);
-
-        // Iterate over each file in the fileUrls object
         Object.entries(fileUrls).forEach(([filename, fileUrl]) => {
-          // Create an anchor element for each file
           const link = document.createElement("a");
           link.href = fileUrl;
-          link.setAttribute("download", filename); // Set the filename for the download
+          link.setAttribute("download", filename);
           document.body.appendChild(link);
           link.click();
-          document.body.removeChild(link); // Remove the link element after triggering download
+          document.body.removeChild(link);
         });
-
         toast.success("Testing completed successfully.");
       })
       .catch((error) => {
@@ -174,12 +151,12 @@ const TestingForm = () => {
 
   return (
     <Wrapper>
-      <form className="form form-row" onSubmit={handleSubmit}>
+      <form className="form form-row" onSubmit={handleSubmit}> 
         <h3>Testing Data</h3>
         <FormRow
           name="CSV File"
           type="file"
-          handleChange={handleFileChange}
+          handleChange={handleFileChange} 
           acceptFormat=".csv"
         />
 
@@ -189,13 +166,15 @@ const TestingForm = () => {
               <button
                 type="button"
                 className="btn"
-                onClick={() => parseCSV(csvData, "Head")}>
+                onClick={() => parseCSV(csvData, "Head")}
+              >
                 Display Head
               </button>
               <button
                 type="button"
                 className="btn"
-                onClick={() => parseCSV(csvData, "Tail")}>
+                onClick={() => parseCSV(csvData, "Tail")}
+              >
                 Display Tail
               </button>
             </>
@@ -229,7 +208,6 @@ const TestingForm = () => {
             handleChange={handleInput}
           />
 
-          {/* Dynamically render parameter inputs based on the selected model */}
           {modelTestParameters[model].map((param) => (
             <FormRow
               key={param.name}

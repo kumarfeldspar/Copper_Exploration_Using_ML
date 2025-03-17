@@ -1,83 +1,81 @@
 // src/features/estimationData/estimationDataSlice.js
 
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import { testThunk } from "./testThunk"; // Import the test thunk for testing data
-import { trainThunk } from "./trainThunk"; // Import the train thunk for training data
-import { toast } from "react-toastify"; // Import toast for displaying notifications
+import { testThunk } from "./testThunk";
+import { trainThunk } from "./trainThunk";
+import { toast } from "react-toastify";
 
-// Define the initial state for the estimation data slice
 const initialState = {
-  // Common parameters
-  model: "GBMREG", // Default selected model
-  selectedInputHeaders: [], // Array to store selected input headers
-  selectedOutputHeaders: [], // Array to store selected output headers
-  parsedData: [], // Array to store the parsed CSV data (if needed)
-  isTraining: false, // Flag to indicate if training is in progress
-  isTesting: false, // Flag to indicate if testing is in progress
-  trainingPlot: null, // Variable to store the training plot or result (URL)
-
-  // GBM Parameters (if applicable)
-  gbm_n_estimators: 30, // Number of estimators for GBM
-  gbm_max_depth: 30, // Maximum depth for GBM
-  gbm_loss: "quantile", // Loss function for GBM
-  gbm_learning_rate: 0.5, // Learning rate for GBM
-  gbm_criterion: "friedman_mse", // Criterion for GBM
-
+  model: "GBMREG",
+  selectedInputHeaders: [],
+  selectedOutputHeaders: [],
+  parsedData: [],
+  csvFile: null, // Added property to store the CSV file
+  csvTestFile:null,
+  csvTrainingFile:null,
+  isTraining: false,
+  isTesting: false,
+  trainingPlot: null,
+  testPlot: null, // Added to store the test plot URL
+  isTestMode: false, // New state to check if the user is in test mode, defaulting to false (training mode)
+  // GBM Parameters
+  gbm_n_estimators: 30,
+  gbm_max_depth: 30,
+  gbm_loss: "quantile",
+  gbm_learning_rate: 0.5,
+  gbm_criterion: "friedman_mse",
   // GBM_MODEL Parameters
-  gbm_model_n_estimators: 50, // Number of estimators for GBM_MODEL
-  gbm_model_max_depth: 25, // Maximum depth for GBM_MODEL
-  gbm_model_loss: "huber", // Loss function for GBM_MODEL
-  gbm_model_learning_rate: 0.3, // Learning rate for GBM_MODEL
-  gbm_model_criterion: "friedman_mse", // Criterion for GBM_MODEL
-
+  gbm_model_n_estimators: 50,
+  gbm_model_max_depth: 25,
+  gbm_model_loss: "huber",
+  gbm_model_learning_rate: 0.3,
+  gbm_model_criterion: "friedman_mse",
   // GBMREG Parameters
-  gbmreg_n_estimators: 100, // Number of estimators for GBMREG
-  gbmreg_max_depth: 10, // Maximum depth for GBMREG
-  gbmreg_loss: "absolute_error", // Loss function for GBMREG
-  gbmreg_learning_rate: 0.3, // Learning rate for GBMREG
-  gbmreg_criterion: "friedman_mse", // Criterion for GBMREG
-
+  gbmreg_n_estimators: 100,
+  gbmreg_max_depth: 10,
+  gbmreg_loss: "absolute_error",
+  gbmreg_learning_rate: 0.3,
+  gbmreg_criterion: "friedman_mse",
   // Random Forest Specific Parameters
-  rf_n_estimators: 20, // Number of estimators for Random Forest
+  rf_n_estimators: 20,
   rf_criterion: "squared_error",
-  rf_max_depth: 20, // Maximum depth for Random Forest (null means nodes are expanded until all leaves are pure)
-  rf_max_features: "sqrt", // Max features for Random Forest
-  rf_bootstrap: true, // Bootstrap samples when building trees
-  rf_min_samples_leaf: 1, // Minimum number of samples required to be at a leaf node
-  rf_min_samples_split: 2, // Minimum number of samples required to split an internal node
-
+  rf_max_depth: 20,
+  rf_max_features: "sqrt",
+  rf_bootstrap: true,
+  rf_min_samples_leaf: 1,
+  rf_min_samples_split: 2,
   // Random Forest Testing Parameters
-  rf_t1: "", // Parameter t1 for Random Forest testing
-  rf_t2: "", // Parameter t2 for Random Forest testing
-  rf_t3: "", // Parameter t3 for Random Forest testing
-  rf_t4: "", // Parameter t4 for Random Forest testing
-  rf_t5: "", // Parameter t5 for Random Forest testing
-  rf_t6: "", // Parameter t6 for Random Forest testing
+  rf_t1: "",
+  rf_t2: "",
+  rf_t3: "",
+  rf_t4: "",
+  rf_t5: "",
+  rf_t6: "",
 };
 
-// Define async thunks for testing and training data
 export const testData = createAsyncThunk("estimationData/test", testThunk);
 export const trainData = createAsyncThunk("estimationData/train", trainThunk);
 
-// Create a slice for estimation data with reducers and extra reducers
 const estimationDataSlice = createSlice({
-  name: "estimationData", // Name of the slice
-  initialState, // Initial state defined above
+  name: "estimationData",
+  initialState,
   reducers: {
-    // A reducer to handle changes in form input fields
+    // This reducer updates any field in the state, including the CSV file
     handleChange: (state, { payload: { name, value } }) => {
-      state[name] = value; // Update the state with the new value for the corresponding field
+      state[name] = value;
+    },
+    // New reducer to toggle between test and training mode
+    toggleTestMode: (state) => {
+      state.isTestMode = !state.isTestMode;
     },
   },
   extraReducers: (builder) => {
-    // Handle the async actions for testing data
     builder
       .addCase(testData.pending, (state) => {
-        state.isTesting = true; // Set isTesting flag to true when testing is in progress
+        state.isTesting = true;
       })
       .addCase(testData.fulfilled, (state, { payload }) => {
-        state.isTesting = false; // Set isTesting flag to false when testing is complete
-        // print payload
+        state.isTesting = false;
         const pngFileKey = Object.keys(payload).find((key) =>
           key.endsWith(".png")
         );
@@ -86,25 +84,23 @@ const estimationDataSlice = createSlice({
         }
       })
       .addCase(testData.rejected, (state, { payload }) => {
-        state.isTesting = false; // Set isTesting flag to false if testing fails
-        toast.error("Testing failed. Please try again."); // Display an error toast notification
+        state.isTesting = false;
+        toast.error("Testing failed. Please try again.");
       })
-      // Handle the async actions for training data
       .addCase(trainData.pending, (state) => {
-        state.isTraining = true; // Set isTraining flag to true when training is in progress
+        state.isTraining = true;
       })
       .addCase(trainData.fulfilled, (state, { payload }) => {
-        state.isTraining = false; // Set isTraining flag to false when training is complete
-        state.trainingPlot = payload; // Update trainingPlot with the blob URL
-        // Optionally, handle the plot URL in the frontend as needed
+        state.isTraining = false;
+        state.trainingPlot = payload;
       })
       .addCase(trainData.rejected, (state, { payload }) => {
-        state.isTraining = false; // Set isTraining flag to false if training fails
-        console.error(payload); // Log the error payload for debugging
-        toast.error("Training failed. Please check your parameters."); // Display an error toast notification
+        state.isTraining = false;
+        console.error(payload);
+        toast.error("Training failed. Please check your parameters.");
       });
   },
 });
 
-export default estimationDataSlice.reducer; // Export the reducer function from the slice
-export const { handleChange } = estimationDataSlice.actions; // Export the handleChange action from the slice
+export default estimationDataSlice.reducer;
+export const { handleChange, toggleTestMode } = estimationDataSlice.actions;
