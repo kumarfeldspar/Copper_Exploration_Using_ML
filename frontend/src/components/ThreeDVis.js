@@ -3,7 +3,7 @@ import Plot from "react-plotly.js";
 import convexhull from "convex-hull";
 import { useSelector } from "react-redux";
 
-// Helper functions for collinearity check
+// ----- Helper Functions -----
 const isZeroVector = (v, epsilon = 1e-6) =>
   v.every((val) => Math.abs(val) < epsilon);
 
@@ -13,6 +13,13 @@ const crossProduct = (a, b) => [
   a[0] * b[1] - a[1] * b[0],
 ];
 
+const normalize = (v) => {
+  const mag = Math.sqrt(v.reduce((s, x) => s + x * x, 0));
+  return v.map((x) => x / (mag || 1));
+};
+
+const dot = (a, b) => a.reduce((s, ai, i) => s + ai * b[i], 0);
+
 const areCollinear = (points) => {
   if (points.length < 3) return true;
   const A = points[0];
@@ -21,13 +28,12 @@ const areCollinear = (points) => {
   for (let i = 2; i < points.length; i++) {
     const P = points[i];
     const AP = [P[0] - A[0], P[1] - A[1], P[2] - A[2]];
-    const cross = crossProduct(AP, AB);
-    if (!isZeroVector(cross)) return false;
+    const cp = crossProduct(AP, AB);
+    if (!isZeroVector(cp)) return false;
   }
   return true;
 };
 
-// Process points to compute convex hull
 function processCluster(points) {
   if (points.length < 4) return { points: [], faces: [] };
   try {
@@ -52,12 +58,15 @@ function processCluster(points) {
 
 const colors = ["#FF5555", "#55FF55", "#5555FF"];
 
+// ----- Main Component -----
 const ThreeDVis = () => {
+  // Get CSV files and test mode flag from Redux store.
   const { csvFile, csvTrainingFile, csvTestFile, isTestMode } = useSelector(
     (store) => store.estimationData
   );
   const activeCsvFile = isTestMode ? csvTestFile : csvTrainingFile;
 
+  // Main state variables.
   const [currentZ, setCurrentZ] = useState(0);
   const [hullData, setHullData] = useState([]);
   const [globalHullData, setGlobalHullData] = useState(null);
@@ -67,30 +76,13 @@ const ThreeDVis = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [slicePoints, setSlicePoints] = useState([]);
   const [sliceZ, setSliceZ] = useState(currentZ);
-  const [hoveredZ, setHoveredZ] = useState(null);
   const [camera, setCamera] = useState({ eye: { x: 1.5, y: 1.5, z: 1.5 } });
 
-  useEffect(() => {
-    if (csvTrainingFile) {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const text = e.target.result;
-        const rows = text.split("\n").filter((line) => line.trim() !== "");
-        console.log("Number of rows in csvTrainingFile:", rows.length);
-      };
-      reader.readAsText(csvTrainingFile);
-    }
-    if (csvTestFile) {
-      const reader2 = new FileReader();
-      reader2.onload = (e) => {
-        const text = e.target.result;
-        const rows = text.split("\n").filter((line) => line.trim() !== "");
-        console.log("Number of rows in csvTestFile:", rows.length);
-      };
-      reader2.readAsText(csvTestFile);
-    }
-  }, [csvTrainingFile, csvTestFile]);
+  // State for detailed view modal (sidebar double-click)
+  const [detailModalOpen, setDetailModalOpen] = useState(false);
+  const [selectedHole, setSelectedHole] = useState(null);
 
+  // ----- CSV Processing -----
   useEffect(() => {
     if (!activeCsvFile) return;
     const reader = new FileReader();
@@ -129,11 +121,11 @@ const ThreeDVis = () => {
       }
       console.log("Parsed clusters:", clustersObj);
       Object.entries(clustersObj).forEach(([holeid, points]) => {
-        if (areCollinear(points)) {
-          console.log(`Points for holeid ${holeid} are collinear.`);
-        } else {
-          console.log(`Points for holeid ${holeid} are not collinear.`);
-        }
+        console.log(
+          `Hole ${holeid}: ${
+            areCollinear(points) ? "collinear" : "not collinear"
+          }`
+        );
       });
       const clusterKeys = Object.keys(clustersObj);
       const individualHulls = clusterKeys.map((holeid, idx) => {
@@ -169,10 +161,10 @@ const ThreeDVis = () => {
         });
       }
       let minX = Infinity,
-        maxX = -Infinity;
-      let minY = Infinity,
-        maxY = -Infinity;
-      let minZ = Infinity,
+        maxX = -Infinity,
+        minY = Infinity,
+        maxY = -Infinity,
+        minZ = Infinity,
         maxZ = -Infinity;
       allGlobalPoints.forEach((p) => {
         minX = Math.min(minX, p[0]);
@@ -186,13 +178,60 @@ const ThreeDVis = () => {
       setYRange([minY - 1, maxY + 1]);
       setZRange([minZ - 1, maxZ + 1]);
       setCurrentZ((minZ + maxZ) / 2);
-      setSliceZ((minZ + maxZ) / 2); // Initialize sliceZ consistently
+      setSliceZ((minZ + maxZ) / 2);
     };
     reader.readAsText(activeCsvFile);
   }, [activeCsvFile, isTestMode]);
 
+  // ----- Slicing by Z Plane -----
+  // Slice the model at a given Z value.
+  const handleSlice = (zVal) => {
+    const targetZ =
+      zVal !== undefined && !isNaN(zVal)
+        ? zVal
+        : isNaN(sliceZ)
+        ? currentZ
+        : sliceZ;
+    let sliced = [];
+    hullData.forEach((cluster) => {
+      cluster.originalPoints.forEach((p) => {
+        if (Math.abs(p[2] - targetZ) < 1) {
+          sliced.push({
+            x: p[0],
+            y: p[1],
+            cluster: cluster.name,
+            color: cluster.color,
+          });
+        }
+      });
+    });
+    console.log(`Slicing at Z = ${targetZ}, found ${sliced.length} points`);
+    setSlicePoints(sliced);
+  };
+
+  // Compute axis ranges for a set of points.
+  const getDetailRanges = (points) => {
+    if (points.length === 0) return { x: [-1, 1], y: [-1, 1], z: [-1, 1] };
+    const xs = points.map((p) => p[0]);
+    const ys = points.map((p) => p[1]);
+    const zs = points.map((p) => p[2]);
+    return {
+      x: [Math.min(...xs) - 1, Math.max(...xs) + 1],
+      y: [Math.min(...ys) - 1, Math.max(...ys) + 1],
+      z: [Math.min(...zs) - 1, Math.max(...zs) + 1],
+    };
+  };
+
+  // ----- 3D Plot Traces -----
   const traces = useMemo(() => {
-    const createTrace = (hull, color, name, opacity, showBelowOnly = true) => {
+    // Helper: create a mesh trace from a hull.
+    const createMeshTrace = (
+      hull,
+      color,
+      name,
+      opacity,
+      showBelowOnly = true
+    ) => {
       if (!hull?.points?.length || !hull?.faces?.length) return null;
       const filteredFaces = showBelowOnly
         ? hull.faces.filter(
@@ -216,91 +255,51 @@ const ThreeDVis = () => {
         flatshading: true,
       };
     };
+
+    // Mesh traces for each cluster.
     const meshTraces = hullData.map((hull) =>
-      createTrace(hull, hull.color, hull.name + " hull", 0.7)
+      createMeshTrace(hull, hull.color, hull.name + " hull", 0.7)
     );
+    // Scatter traces for points.
     const scatterTraces = hullData.map((hull) => ({
       type: "scatter3d",
       mode: "markers",
       x: hull.originalPoints.map((p) => p[0]),
       y: hull.originalPoints.map((p) => p[1]),
       z: hull.originalPoints.map((p) => p[2]),
-      marker: { size: 3, color: hull.color, opacity: 0.8 },
-      name: hull.name + " points",
+      marker: {
+        size: 3,
+        color: hull.color,
+        opacity: 0.8,
+        line: { width: 0 },
+      },
+      hovertemplate:
+        "Hole: " +
+        hull.name +
+        "<br>X: %{x}<br>Y: %{y}<br>Z: %{z}<extra></extra>",
+      name: `${hull.name} points`,
     }));
-    const globalTrace = createTrace(
+    // Global hull trace.
+    const globalTrace = createMeshTrace(
       globalHullData,
       globalHullData?.color,
       "Global Hull",
       globalHullData?.opacity,
       false
     );
-    return [...meshTraces, ...scatterTraces, globalTrace].filter(Boolean);
+    return [...meshTraces, globalTrace, ...scatterTraces].filter(Boolean);
   }, [hullData, globalHullData, currentZ]);
 
-  const hoveredPlaneTrace =
-    hoveredZ !== null
-      ? {
-          type: "surface",
-          x: [
-            [xRange[0], xRange[1]],
-            [xRange[0], xRange[1]],
-          ],
-          y: [
-            [yRange[0], yRange[0]],
-            [yRange[1], yRange[1]],
-          ],
-          z: [
-            [hoveredZ, hoveredZ],
-            [hoveredZ, hoveredZ],
-          ],
-          showscale: false,
-          opacity: 0.4,
-          colorscale: [
-            [0, "#FF00FF"],
-            [1, "#FF00FF"],
-          ],
-          name: "Hovered Z Plane",
-        }
-      : null;
-
-  const tolerance = 1; // Increased tolerance for better matching
-
-  const handleSlice = (zVal) => {
-    const targetZ =
-      zVal !== undefined && !isNaN(zVal)
-        ? zVal
-        : isNaN(sliceZ)
-        ? currentZ
-        : sliceZ;
-    let sliced = [];
-    hullData.forEach((cluster) => {
-      cluster.originalPoints.forEach((p) => {
-        if (Math.abs(p[2] - targetZ) < tolerance) {
-          sliced.push({
-            x: p[0],
-            y: p[1],
-            cluster: cluster.name,
-            color: cluster.color,
-          });
-        }
-      });
-    });
-    console.log(`Slicing at Z = ${targetZ}, found ${sliced.length} points`); // Debug log
-    setSlicePoints(sliced);
-  };
-
-  const handleHover = (eventData) => {
-    if (eventData && eventData.points && eventData.points.length > 0) {
-      const zVal = eventData.points[0].z;
-      setHoveredZ(zVal);
+  // ----- Sidebar for Detailed View -----
+  const handleSideNameDoubleClick = (holeid) => {
+    const selected = hullData.find((h) => h.name === holeid);
+    if (selected) {
+      setSelectedHole(selected);
+      setDetailModalOpen(true);
     }
   };
 
-  const handleUnhover = () => {
-    setHoveredZ(null);
-  };
-
+  // ----- Overlay Style -----
   const overlayStyle = {
     position: "absolute",
     bottom: "10px",
@@ -312,70 +311,68 @@ const ThreeDVis = () => {
     zIndex: 10,
   };
 
-  const modalStyle = {
-    position: "fixed",
-    top: 0,
-    left: 0,
-    width: "100%",
-    height: "100%",
-    backgroundColor: "rgba(0,0,0,0.5)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 1000,
-  };
-
-  const modalContentStyle = {
-    backgroundColor: "#222",
-    padding: "20px",
-    borderRadius: "8px",
-    width: "80%",
-    maxWidth: "600px",
-    position: "relative",
-  };
-
-  const closeButtonStyle = {
-    position: "absolute",
-    top: "10px",
-    right: "10px",
-    backgroundColor: "#555",
-    color: "#fff",
-    border: "none",
-    padding: "5px 10px",
-    cursor: "pointer",
-  };
-
   return (
-    <div style={{ width: "100%", padding: "20px" }}>
-      <h3>{isTestMode ? "Test Visualization" : "Training Visualization"}</h3>
-      <div style={{ margin: "20px 0" }}>
-        <label style={{ display: "block", marginBottom: "10px" }}>
-          Z-axis Cutting Plane: {currentZ.toFixed(2)}
-          <input
-            type="range"
-            min={zRange[0]}
-            max={zRange[1]}
-            step={(zRange[1] - zRange[0]) / 100}
-            value={currentZ}
-            onChange={(e) => setCurrentZ(parseFloat(e.target.value))}
-            style={{ width: "100%", marginTop: "10px" }}
-          />
-        </label>
-        <button
-          onClick={() => {
-            setSliceZ(currentZ);
-            handleSlice(currentZ);
-            setModalOpen(true);
-          }}
-          style={{ margin: "10px 0", padding: "8px 12px", cursor: "pointer" }}>
-          Show Slice Options for Z = {currentZ.toFixed(2)}
-        </button>
+    <div style={{ display: "flex" }}>
+      {/* Sidebar */}
+      <div
+        style={{
+          width: "200px",
+          padding: "10px",
+          backgroundColor: "#333",
+          color: "#fff",
+        }}>
+        <h4>Holes</h4>
+        <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+          {hullData.map((hull) => (
+            <li
+              key={hull.name}
+              style={{
+                padding: "5px",
+                cursor: "pointer",
+                borderBottom: "1px solid #555",
+              }}
+              onDoubleClick={() => handleSideNameDoubleClick(hull.name)}
+              title="Double-click to view details">
+              {hull.name}
+            </li>
+          ))}
+        </ul>
       </div>
-      <div style={{ position: "relative" }}>
+
+      {/* Main 3D Plot */}
+      <div style={{ flexGrow: 1, position: "relative", padding: "10px" }}>
+        <h3 style={{ color: "#fff" }}>
+          {isTestMode ? "Test Visualization" : "Training Visualization"}
+        </h3>
+        <div style={{ margin: "20px 0" }}>
+          <label
+            style={{ display: "block", marginBottom: "10px", color: "#fff" }}>
+            Z-axis Cutting Plane: {currentZ.toFixed(2)}
+            <input
+              type="range"
+              min={zRange[0]}
+              max={zRange[1]}
+              step={(zRange[1] - zRange[0]) / 100}
+              value={currentZ}
+              onChange={(e) => setCurrentZ(parseFloat(e.target.value))}
+              style={{ width: "100%", marginTop: "10px" }}
+            />
+          </label>
+          <button
+            onClick={() => {
+              setSliceZ(currentZ);
+              setModalOpen(true);
+            }}
+            style={{
+              margin: "10px 0",
+              padding: "8px 12px",
+              cursor: "pointer",
+            }}>
+            Show Slice Options for Z = {currentZ.toFixed(2)}
+          </button>
+        </div>
         <Plot
-          data={[...traces, hoveredPlaneTrace].filter(Boolean)}
-          onHover={handleHover}
-          onUnhover={handleUnhover}
+          data={traces}
           onRelayout={(eventData) => {
             if (eventData["scene.camera"]) {
               setCamera(eventData["scene.camera"]);
@@ -419,11 +416,11 @@ const ThreeDVis = () => {
           useResizeHandler={true}
         />
         <div style={overlayStyle}>
-          <div>
-            Hovered Z: {hoveredZ !== null ? hoveredZ.toFixed(2) : "N/A"}
-          </div>
+          <div>Use the slider to adjust Z.</div>
         </div>
       </div>
+
+      {/* Slice Modal */}
       {modalOpen && (
         <div style={modalStyle}>
           <div style={modalContentStyle}>
@@ -441,7 +438,7 @@ const ThreeDVis = () => {
                   value={sliceZ}
                   onChange={(e) => {
                     const val = parseFloat(e.target.value);
-                    setSliceZ(isNaN(val) ? currentZ : val); // Default to currentZ if NaN
+                    setSliceZ(isNaN(val) ? currentZ : val);
                   }}
                   style={{ marginLeft: "10px", padding: "5px" }}
                 />
@@ -449,7 +446,7 @@ const ThreeDVis = () => {
             </div>
             <button
               onClick={() => {
-                handleSlice(sliceZ); // Explicitly pass sliceZ
+                handleSlice(sliceZ);
               }}
               style={{
                 marginBottom: "10px",
@@ -494,8 +491,119 @@ const ThreeDVis = () => {
           </div>
         </div>
       )}
+
+      {/* Detailed View Modal for a selected hole */}
+      {detailModalOpen && selectedHole && (
+        <div style={modalStyle}>
+          <div style={{ ...modalContentStyle, width: "90%", height: "90%" }}>
+            <button
+              style={closeButtonStyle}
+              onClick={() => setDetailModalOpen(false)}>
+              Close
+            </button>
+            <h3 style={{ color: "#fff" }}>
+              Detailed View: {selectedHole.name}
+            </h3>
+            <Plot
+              data={[
+                {
+                  type: "scatter3d",
+                  mode: "markers",
+                  x: selectedHole.originalPoints.map((p) => p[0]),
+                  y: selectedHole.originalPoints.map((p) => p[1]),
+                  z: selectedHole.originalPoints.map((p) => p[2]),
+                  marker: {
+                    size: 3,
+                    color: selectedHole.color,
+                    opacity: 0.8,
+                  },
+                  name: "Points",
+                },
+                ...(selectedHole.points &&
+                selectedHole.points.length > 0 &&
+                selectedHole.faces &&
+                selectedHole.faces.length > 0
+                  ? [
+                      {
+                        type: "mesh3d",
+                        x: selectedHole.points.map((p) => p[0]),
+                        y: selectedHole.points.map((p) => p[1]),
+                        z: selectedHole.points.map((p) => p[2]),
+                        i: selectedHole.faces.map((f) => f[0]),
+                        j: selectedHole.faces.map((f) => f[1]),
+                        k: selectedHole.faces.map((f) => f[2]),
+                        color: selectedHole.color,
+                        opacity: 0.5,
+                        name: "Convex Hull",
+                        flatshading: true,
+                      },
+                    ]
+                  : []),
+              ]}
+              layout={{
+                title: `Hole ${selectedHole.name} Detailed View`,
+                margin: { l: 0, r: 0, b: 0, t: 30 },
+                scene: {
+                  aspectmode: "manual",
+                  aspectratio: { x: 1, y: 1, z: 1 },
+                  xaxis: {
+                    range: getDetailRanges(selectedHole.originalPoints).x,
+                  },
+                  yaxis: {
+                    range: getDetailRanges(selectedHole.originalPoints).y,
+                  },
+                  zaxis: {
+                    range: getDetailRanges(selectedHole.originalPoints).z,
+                  },
+                  bgcolor: "#111",
+                },
+                paper_bgcolor: "#222",
+                font: { color: "#fff" },
+                uirevision: "fixed",
+                autosize: true,
+              }}
+              style={{ width: "100%", height: "100%" }}
+              config={{ responsive: true, displaylogo: false }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
+};
+
+// ----- Modal Style Constants -----
+const modalStyle = {
+  position: "fixed",
+  top: 0,
+  left: 0,
+  width: "100%",
+  height: "100%",
+  backgroundColor: "rgba(0,0,0,0.5)",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  zIndex: 1000,
+};
+
+const modalContentStyle = {
+  backgroundColor: "#222",
+  padding: "20px",
+  borderRadius: "8px",
+  width: "80%",
+  maxWidth: "600px",
+  position: "relative",
+};
+
+const closeButtonStyle = {
+  position: "absolute",
+  top: "10px",
+  right: "10px",
+  backgroundColor: "#555",
+  color: "#fff",
+  border: "none",
+  padding: "5px 10px",
+  cursor: "pointer",
 };
 
 export default ThreeDVis;
