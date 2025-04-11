@@ -1,5 +1,3 @@
-// src/components/TrainingForm.js
-
 import { useDispatch, useSelector } from "react-redux";
 import { useState } from "react";
 import Wrapper from "../Wrappers/ParametersForm";
@@ -15,7 +13,7 @@ import FormRowSelect from "./FormRowSelect";
 const TrainingForm = () => {
   const dispatch = useDispatch();
 
-  // Extract all necessary state variables from Redux store
+  // Extract necessary state variables from Redux store, including csvFile
   const {
     model,
     selectedInputHeaders,
@@ -41,21 +39,22 @@ const TrainingForm = () => {
     gbmreg_criterion,
     // Random Forest Parameters
     rf_n_estimators,
-    rf_criterion, // Already a string
+    rf_criterion,
     rf_max_depth,
     rf_max_features,
     rf_bootstrap,
     rf_min_samples_leaf,
     rf_min_samples_split,
-    parsedData, // Ensure this is part of the state if used
+    parsedData, // if used
+    csvFile, // CSV file stored in Redux
+    csvTrainingFile, // CSV file for training
   } = useSelector((store) => store.estimationData);
 
-  const [csvFile, setCSVFile] = useState(null);
+  // Local state for CSV file content and headers (the File itself is stored in Redux)
   const [csvData, setCSVData] = useState("");
   const [headersList, setHeadersList] = useState([]);
 
   // Define available models
-  // const modelList = ["GBMREG", "GBM_MODEL", "RandomForest"];
   const modelList = ["GBMREG", "RandomForest"];
 
   // Define model-specific parameters structure
@@ -175,7 +174,7 @@ const TrainingForm = () => {
     rf_min_samples_split,
   };
 
-  // Handle changes in input fields
+  // Handle input field changes
   const handleInput = (e) => {
     const name = e.target.name;
     let value = e.target.value;
@@ -184,14 +183,15 @@ const TrainingForm = () => {
     if (["rf_bootstrap"].includes(name)) {
       value = value === "True";
     }
-
     dispatch(handleChange({ name, value }));
   };
 
-  // Handle file selection
+  // Handle file selection – save the File object to Redux store
   const handleFileChange = (event) => {
     const file = event.target.files[0];
-    setCSVFile(file);
+    // Dispatch the file to the Redux store under "csvFile"
+    dispatch(handleChange({ name: "csvFile", value: file }));
+    dispatch(handleChange({ name: "csvTrainingFile", value: file }));
     console.log("Selected file:", file);
 
     if (file) {
@@ -200,7 +200,7 @@ const TrainingForm = () => {
         const csvText = e.target.result;
         setCSVData(csvText);
 
-        // Extract headers
+        // Extract headers from the CSV text
         const lines = csvText.split("\n");
         const headers = lines[0].split(",").map((header) => header.trim());
         setHeadersList(headers);
@@ -209,29 +209,24 @@ const TrainingForm = () => {
     }
   };
 
-  // Parse CSV data
+  // Parse CSV data to display a preview (Head/Tail)
   const parseCSV = (csvText, type) => {
     if (csvText.trim().length === 0) {
       toast.error("CSV file is empty.");
       return;
     }
-
     const lines = csvText.split("\n").filter((line) => line.trim() !== "");
     if (lines.length === 0) {
       toast.error("CSV file contains no data.");
       return;
     }
-
     const headers = lines[0].split(",").map((header) => header.trim());
     const parsedData = [];
-
     const startIndex = type === "Head" ? 1 : Math.max(1, lines.length - 10);
     const endIndex =
       type === "Head" ? Math.min(11, lines.length) : lines.length;
-
     for (let i = startIndex; i < endIndex; i++) {
       const currentLine = lines[i].split(",").map((item) => item.trim());
-
       if (currentLine.length === headers.length) {
         const row = {};
         for (let j = 0; j < headers.length; j++) {
@@ -240,12 +235,11 @@ const TrainingForm = () => {
         parsedData.push(row);
       }
     }
-
     dispatch(handleChange({ name: "parsedData", value: parsedData }));
     toast.success(`Displayed ${type} of CSV file.`);
   };
 
-  // Handle form submission
+  // Handle form submission for training
   const handleSubmit = (e) => {
     e.preventDefault();
 
@@ -262,7 +256,6 @@ const TrainingForm = () => {
 
     // Collect model-specific parameters
     let modelParams = {};
-
     if (model === "GBMREG") {
       modelParams = {
         gbmreg_n_estimators,
@@ -271,7 +264,6 @@ const TrainingForm = () => {
         gbmreg_learning_rate,
         gbmreg_criterion,
       };
-
       // Validate GBMREG parameters
       for (let param in modelParams) {
         if (
@@ -291,7 +283,6 @@ const TrainingForm = () => {
         gbm_model_learning_rate,
         gbm_model_criterion,
       };
-
       // Validate GBM_MODEL parameters
       for (let param in modelParams) {
         if (
@@ -306,15 +297,14 @@ const TrainingForm = () => {
     } else if (model === "RandomForest") {
       modelParams = {
         rf_n_estimators,
-        rf_criterion, // Already a string
+        rf_criterion,
         rf_max_depth: rf_max_depth === "None" ? null : parseInt(rf_max_depth),
         rf_max_features,
         rf_bootstrap,
         rf_min_samples_leaf: parseInt(rf_min_samples_leaf),
         rf_min_samples_split: parseInt(rf_min_samples_split),
       };
-      console.log(modelParams);
-
+      console.log("RandomForest model parameters:", modelParams);
       // Validate RandomForest parameters
       for (let param in modelParams) {
         if (
@@ -329,7 +319,7 @@ const TrainingForm = () => {
       }
     }
 
-    // Create FormData
+    // Create FormData for the API call
     const formData = new FormData();
     formData.append("model", model);
     console.log("Selected Input Headers:", selectedInputHeaders);
@@ -337,23 +327,19 @@ const TrainingForm = () => {
     formData.append("selectedOutputHeaders", selectedOutputHeaders.join(","));
     formData.append("csvData", csvFile);
 
-    // Append model-specific parametersthis
+    // Append model-specific parameters
     for (let key in modelParams) {
       formData.append(key, modelParams[key]);
     }
     console.log("Form Data:", formData);
 
-    // Dispatch trainData action
+    // Dispatch the trainData API call
     dispatch(trainData(formData))
       .unwrap()
       .then((url) => {
-        // Handle successful response, e.g., display or download the training plot
-        // For example, open the image in a new tab
-        // window.open(url, "_blank");
         toast.success("Training completed successfully.");
       })
       .catch((error) => {
-        // Handle errors
         const errorMessage =
           error?.result || "An unexpected error occurred during training.";
         toast.error(`Training failed: ${errorMessage}`);
@@ -433,7 +419,6 @@ const TrainingForm = () => {
                 paramValues[param.name] !== undefined
                   ? paramValues[param.name]
                   : "";
-
               if (param.type === "select") {
                 return (
                   <FormRowSelect
