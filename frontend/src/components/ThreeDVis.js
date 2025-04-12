@@ -98,16 +98,24 @@ const ThreeDVis = () => {
 
   // Main state variables.
   const [currentZ, setCurrentZ] = useState(0);
+  const [currentX, setCurrentX] = useState(0);
+  const [currentY, setCurrentY] = useState(0);
   const [hullData, setHullData] = useState([]);
   const [globalHullData, setGlobalHullData] = useState(null);
   const [xRange, setXRange] = useState([-10, 10]);
   const [yRange, setYRange] = useState([-10, 10]);
   const [zRange, setZRange] = useState([-10, 10]);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [modalOpenZ, setModalOpenZ] = useState(false);
+  const [modalOpenX, setModalOpenX] = useState(false);
+  const [modalOpenY, setModalOpenY] = useState(false);
   const [slicePoints, setSlicePoints] = useState([]);
   const [sliceZ, setSliceZ] = useState(currentZ);
+  const [sliceX, setSliceX] = useState(currentX);
+  const [sliceY, setSliceY] = useState(currentY);
   const [camera, setCamera] = useState({ eye: { x: 1.5, y: 1.5, z: 1.5 } });
-  const [hasSliced, setHasSliced] = useState(false);
+  const [hasSlicedZ, setHasSlicedZ] = useState(false);
+  const [hasSlicedX, setHasSlicedX] = useState(false);
+  const [hasSlicedY, setHasSlicedY] = useState(false);
 
 
   // State for detailed view modal (sidebar double-click)
@@ -215,13 +223,17 @@ const ThreeDVis = () => {
       setZRange([minZ - 1, maxZ + 1]);
       setCurrentZ((minZ + maxZ) / 2);
       setSliceZ((minZ + maxZ) / 2);
+      setCurrentX((minX + maxX) / 2);
+      setSliceX((minX + maxX) / 2);
+      setCurrentY((minY + maxY) / 2);
+      setSliceY((minY + maxY) / 2);
     };
     reader.readAsText(activeCsvFile);
   }, [activeCsvFile, isTestMode]);
 
   // ----- Slicing by Z Plane -----
   // Slice the model at a given Z value.
-  const handleSlice = (zVal) => {
+  const handleSliceZ = (zVal) => {
     const targetZ =
       zVal !== undefined && !isNaN(zVal)
         ? zVal
@@ -242,6 +254,54 @@ const ThreeDVis = () => {
       });
     });
     console.log(`Slicing at Z = ${targetZ}, found ${sliced.length} points`);
+    setSlicePoints(sliced);
+  };
+
+  const handleSliceX = (xVal) => {
+    const targetX =
+      xVal !== undefined && !isNaN(xVal)
+        ? xVal
+        : isNaN(sliceX)
+        ? currentX
+        : sliceX;
+    let sliced = [];
+    hullData.forEach((cluster) => {
+      cluster.originalPoints.forEach((p) => {
+        if (Math.abs(p[0] - targetX) < 1) {
+          sliced.push({
+            z: p[2],
+            y: p[1],
+            cluster: cluster.name,
+            color: cluster.color,
+          });
+        }
+      });
+    });
+    console.log(`Slicing at X = ${targetX}, found ${sliced.length} points`);
+    setSlicePoints(sliced);
+  };
+
+  const handleSliceY = (yVal) => {
+    const targetY =
+      yVal !== undefined && !isNaN(yVal)
+        ? yVal
+        : isNaN(sliceY)
+        ? currentY
+        : sliceY;
+    let sliced = [];
+    hullData.forEach((cluster) => {
+      cluster.originalPoints.forEach((p) => {
+        if (Math.abs(p[2] - targetY) < 1) {
+          sliced.push({
+            x: p[0],
+            z: p[2],
+            cluster: cluster.name,
+            color: cluster.color,
+          });
+        }
+      });
+    });
+    console.log(`Slicing at Y = ${targetY}, found ${sliced.length} points`);
     setSlicePoints(sliced);
   };
 
@@ -382,21 +442,57 @@ const ThreeDVis = () => {
           {isTestMode ? "Test Visualization" : "Training Visualization"}
         </h3>
         <div style={{ margin: "20px 0" }}>
-          
-          <button
-            onClick={() => {
-              // setSliceZ(currentZ);
-              setModalOpen(true);
-            }}
-            style={{
-              margin: "10px 0",
-              padding: "8px 12px",
-              cursor: "pointer",
-              
-            }}>
-            Show Slice Options for Z-Axis
-          </button>
+          <div style={{ display: "flex", gap: "10px" }}>
+            <button
+              onClick={() =>{ 
+                setSlicePoints([]);
+                setHasSlicedZ(false);
+                setHasSlicedX(false);
+                setHasSlicedY(false);
+                setModalOpenX(true);
+                }}
+              style={{
+                padding: "8px 12px",
+                cursor: "pointer",
+              }}
+            >
+              Show Slice Options for X-Axis
+            </button>
+
+            <button
+              onClick={() => {
+                setSlicePoints([]);
+                setHasSlicedZ(false);
+                setHasSlicedX(false);
+                setHasSlicedY(false);
+                setModalOpenY(true);
+                }}
+              style={{
+                padding: "8px 12px",
+                cursor: "pointer",
+              }}
+            >
+              Show Slice Options for Y-Axis
+            </button>
+
+            <button
+              onClick={() => {
+                setSlicePoints([]);
+                setHasSlicedZ(false);
+                setHasSlicedX(false);
+                setHasSlicedY(false);
+                setModalOpenZ(true);
+                }}
+              style={{
+                padding: "8px 12px",
+                cursor: "pointer",
+              }}
+            >
+              Show Slice Options for Z-Axis
+            </button>
+          </div>
         </div>
+
         <Plot
           data={traces}
           onRelayout={(eventData) => {
@@ -447,12 +543,12 @@ const ThreeDVis = () => {
       </div>
 
       {/* Slice Modal */}
-      {modalOpen && (
+      {modalOpenZ && (
         <div style={modalStyle}>
           <div style={modalContentStyle}>
             <button
               style={closeButtonStyle}
-              onClick={() => setModalOpen(false)}>
+              onClick={() => setModalOpenZ(false)}>
               Close
             </button>
             <h4 style={{ color: "#fff" }}>Slice Options</h4>
@@ -473,8 +569,8 @@ const ThreeDVis = () => {
                 setCurrentZ(newZ);
                 setSliceZ(newZ);
                 // setHasSliced(false);
-                handleSlice(sliceZ);
-                setHasSliced(true);
+                handleSliceZ(sliceZ);
+                setHasSlicedZ(true);
               }
               }
               style={{ width: "100%", marginTop: "10px" }}
@@ -491,18 +587,21 @@ const ThreeDVis = () => {
                   onChange={(e) => {
                     const val = parseFloat(e.target.value);
                     setSliceZ(isNaN(val) ? currentZ : val);
+                    setCurrentZ(isNaN(val) ? sliceZ : val);
                     // setHasSliced(false);
-                    handleSlice(sliceZ);
-                setHasSliced(true);
+                    handleSliceZ(sliceZ);
+                setHasSlicedZ(true);
                   }}
                   style={{ marginLeft: "10px", padding: "5px" }}
                 />
               </label>
             </div>
-            <button
+            {/* <button
               onClick={() => {
-                handleSlice(sliceZ);
-                setHasSliced(true);
+                handleSliceZ(sliceZ);
+                setHasSlicedZ(true);
+                setHasSlicedX(false);
+                setHasSlicedY(false);
               }}
               style={{
                 marginTop: "10px",
@@ -511,13 +610,13 @@ const ThreeDVis = () => {
                 cursor: "pointer",
               }}>
               Cut
-            </button>
+            </button> */}
             <p style={{ color: "#fff" }}>
-            {hasSliced
+            {hasSlicedZ
           ? `Slicing at Z = ${sliceZ.toFixed(2)}, Found ${slicePoints.length} points`
           : `Press 'Cut' to see Cross-Section of the plane.`}
             </p>
-            {hasSliced ?? slicePoints.length > 0 ? (
+            {hasSlicedZ ?? slicePoints.length > 0 ? (
               <Plot
                 data={[
                   {
@@ -544,7 +643,220 @@ const ThreeDVis = () => {
                 config={{ responsive: true, displaylogo: false }}
               />
             ) : (
-              <p style={{ color: "#fff" }}>{hasSliced ? `No points found on this plane.` : ``}</p>
+              <p style={{ color: "#fff" }}>{hasSlicedZ ? `No points found on this plane.` : ``}</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {modalOpenX && (
+        <div style={modalStyle}>
+          <div style={modalContentStyle}>
+            <button
+              style={closeButtonStyle}
+              onClick={() => setModalOpenX(false)}>
+              Close
+            </button>
+            <h4 style={{ color: "#fff" }}>Slice Options</h4>
+            <div style={{ marginBottom: "10px", color: "#fff" }}>
+            <label
+            style={{ display: "block", marginBottom: "10px", color: "#fff" }}>
+            X-axis Cutting Plane: {currentX.toFixed(2)}
+            <input
+              type="range"
+              min={xRange[0]}
+              max={xRange[1]}
+              step={(xRange[1] - xRange[0]) / 100}
+              value={currentX}
+              onChange={(e) =>
+              {
+                const newX = parseFloat(e.target.value);
+                console.log("e :: ", newX);
+                setCurrentX(newX);
+                setSliceX(newX);
+                // setHasSliced(false);
+                handleSliceX(sliceX);
+                setHasSlicedX(true);
+              }
+              }
+              style={{ width: "100%", marginTop: "10px" }}
+            />
+            <div style={{ textAlign: "center", margin: "0 0 10px", fontWeight: "bold" }}>
+          OR
+        </div>
+          </label>
+              <label>
+                Enter X coordinate:{" "}
+                <input
+                  type="number"
+                  value={sliceX}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    setSliceX(isNaN(val) ? currentX : val);
+                    setCurrentX(isNaN(val) ? sliceX : val);
+                    // setHasSliced(false);
+                    handleSliceX(sliceX);
+                    
+                setHasSlicedX(true);
+                  }}
+                  style={{ marginLeft: "10px", padding: "5px" }}
+                />
+              </label>
+            </div>
+            {/* <button
+              onClick={() => {
+                handleSliceX(sliceX);
+                setHasSlicedX(true);
+                setHasSlicedZ(false);
+                setHasSlicedY(false);
+              }}
+              style={{
+                marginTop: "10px",
+                marginBottom: "10px",
+                padding: "8px 12px",
+                cursor: "pointer",
+              }}>
+              Cut
+            </button> */}
+            <p style={{ color: "#fff" }}>
+            {hasSlicedX
+          ? `Slicing at X = ${sliceX.toFixed(2)}, Found ${slicePoints.length} points`
+          : `Press 'Cut' to see Cross-Section of the plane.`}
+            </p>
+            {hasSlicedX ?? slicePoints.length > 0 ? (
+              <Plot
+                data={[
+                  {
+                    type: "scatter",
+                    mode: "markers",
+                    x: slicePoints.map((pt) => pt.y),
+                    y: slicePoints.map((pt) => pt.z),
+                    marker: {
+                      size: 6,
+                      color: slicePoints.map((pt) => pt.color),
+                    },
+                    text: slicePoints.map((pt) => pt.cluster),
+                  },
+                ]}
+                layout={{
+                  title: `Points on Plane X = ${sliceX.toFixed(2)}`,
+                  xaxis: { title: "Y" },
+                  yaxis: { title: "Z" },
+                  paper_bgcolor: "#222",
+                  plot_bgcolor: "#111",
+                  font: { color: "#fff" },
+                }}
+                style={{ width: "100%", height: "400px" }}
+                config={{ responsive: true, displaylogo: false }}
+              />
+            ) : (
+              <p style={{ color: "#fff" }}>{hasSlicedX ? `No points found on this plane.` : ``}</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {modalOpenY && (
+        <div style={modalStyle}>
+          <div style={modalContentStyle}>
+            <button
+              style={closeButtonStyle}
+              onClick={() => setModalOpenY(false)}>
+              Close
+            </button>
+            <h4 style={{ color: "#fff" }}>Slice Options</h4>
+            <div style={{ marginBottom: "10px", color: "#fff" }}>
+            <label
+            style={{ display: "block", marginBottom: "10px", color: "#fff" }}>
+            Y-axis Cutting Plane: {currentY.toFixed(2)}
+            <input
+              type="range"
+              min={yRange[0]}
+              max={yRange[1]}
+              step={(yRange[1] - yRange[0]) / 100}
+              value={currentY}
+              onChange={(e) =>
+              {
+                const newY = parseFloat(e.target.value);
+                console.log("e :: ", newY);
+                setCurrentY(newY);
+                setSliceY(newY);
+                // setHasSliced(false);
+                handleSliceY(sliceY);
+                setHasSlicedY(true);
+              }
+              }
+              style={{ width: "100%", marginTop: "10px" }}
+            />
+            <div style={{ textAlign: "center", margin: "0 0 10px", fontWeight: "bold" }}>
+          OR
+        </div>
+          </label>
+              <label>
+                Enter Y coordinate:{" "}
+                <input
+                  type="number"
+                  value={sliceY}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    setSliceY(isNaN(val) ? currentY : val);
+                    setCurrentY(isNaN(val) ? sliceY : val);
+                    // setHasSliced(false);
+                    handleSliceY(sliceY);
+                    setHasSlicedY(true);
+                  }}
+                  style={{ marginLeft: "10px", padding: "5px" }}
+                />
+              </label>
+            </div>
+            {/* <button
+              onClick={() => {
+                handleSliceY(sliceY);
+                setHasSlicedY(true);
+                setHasSlicedX(false);
+                setHasSlicedZ(false);
+              }}
+              style={{
+                marginTop: "10px",
+                marginBottom: "10px",
+                padding: "8px 12px",
+                cursor: "pointer",
+              }}>
+              Cut
+            </button> */}
+            <p style={{ color: "#fff" }}>
+            {hasSlicedY
+          ? `Slicing at Y = ${sliceY.toFixed(2)}, Found ${slicePoints.length} points`
+          : `Press 'Cut' to see Cross-Section of the plane.`}
+            </p>
+            {hasSlicedY ?? slicePoints.length > 0 ? (
+              <Plot
+                data={[
+                  {
+                    type: "scatter",
+                    mode: "markers",
+                    x: slicePoints.map((pt) => pt.x),
+                    y: slicePoints.map((pt) => pt.z),
+                    marker: {
+                      size: 6,
+                      color: slicePoints.map((pt) => pt.color),
+                    },
+                    text: slicePoints.map((pt) => pt.cluster),
+                  },
+                ]}
+                layout={{
+                  title: `Points on Plane Y = ${sliceY.toFixed(2)}`,
+                  xaxis: { title: "X" },
+                  yaxis: { title: "Z" },
+                  paper_bgcolor: "#222",
+                  plot_bgcolor: "#111",
+                  font: { color: "#fff" },
+                }}
+                style={{ width: "100%", height: "400px" }}
+                config={{ responsive: true, displaylogo: false }}
+              />
+            ) : (
+              <p style={{ color: "#fff" }}>{hasSlicedY ? `No points found on this plane.` : ``}</p>
             )}
           </div>
         </div>
