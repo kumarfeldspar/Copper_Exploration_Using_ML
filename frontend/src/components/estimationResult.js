@@ -1,11 +1,7 @@
 import React, { useEffect } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import Wrapper from "../Wrappers/ParametersForm";
-<<<<<<< HEAD
-// import { use } from "bcrypt/promises";
-=======
 import { toggleTestMode } from "../features/estimationData/estimationDataSlice"; // Adjust path as needed
->>>>>>> 8efce915d730d6abb9c2c8b45f9ffb13f0342dcb
 
 const EstimationResult = () => {
   const { trainingPlot, testPlot, isTestMode } = useSelector(

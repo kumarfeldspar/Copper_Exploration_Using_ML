@@ -56,7 +56,37 @@ function processCluster(points) {
   }
 }
 
-const colors = ["#FF5555", "#55FF55", "#5555FF"];
+// const colors = ["#FF5555", "#55FF55", "#5555FF"];
+
+// const colors = [
+//   "#FF5555", // Red
+//   "#55FF55", // Green
+//   "#5555FF", // Blue
+//   "#FFAA00", // Orange
+//   "#AA00FF", // Purple
+//   "#00AAAA", // Teal
+//   "#FF00AA", // Pink
+//   "#AAAA00", // Olive
+//   "#00AAFF", // Sky Blue
+//   "#AA5500", // Brown
+//   "#555555", // Gray
+// ];
+
+const colors = [
+  "#FF6B6B", // Bright Red
+  "#6BCB77", // Mint Green
+  "#4D96FF", // Sky Blue
+  "#FFD93D", // Soft Yellow
+  "#FF6F91", // Pinkish
+  "#6A4C93", // Purple
+  "#38B6FF", // Light Blue
+  "#FF9F1C", // Orange
+  "#9DFF00", // Lime
+  "#F15BB5", // Rose
+  "#00F5D4", // Aqua
+];
+
+
 
 // ----- Main Component -----
 const ThreeDVis = () => {
@@ -77,6 +107,8 @@ const ThreeDVis = () => {
   const [slicePoints, setSlicePoints] = useState([]);
   const [sliceZ, setSliceZ] = useState(currentZ);
   const [camera, setCamera] = useState({ eye: { x: 1.5, y: 1.5, z: 1.5 } });
+  const [hasSliced, setHasSliced] = useState(false);
+
 
   // State for detailed view modal (sidebar double-click)
   const [detailModalOpen, setDetailModalOpen] = useState(false);
@@ -98,12 +130,14 @@ const ThreeDVis = () => {
       const xIdx = headers.indexOf("X");
       const yIdx = headers.indexOf("Y");
       const zIdx = headers.indexOf("Z");
+      const gradex = headers.indexOf("GRADE");
       if (holeidIdx === -1 || xIdx === -1 || yIdx === -1 || zIdx === -1) {
         console.log("Required headers missing:", {
           holeidIdx,
           xIdx,
           yIdx,
           zIdx,
+          gradex,
         });
         return;
       }
@@ -137,6 +171,7 @@ const ThreeDVis = () => {
           ...processed,
           color,
           name: holeid,
+          showPointsOnly:processed.points.length === 0,
         };
       });
       const allGlobalPoints = clusterKeys.flatMap((key) => clustersObj[key]);
@@ -149,11 +184,12 @@ const ThreeDVis = () => {
           opacity: 0.3,
         });
       } else {
-        const limitedHulls = individualHulls.slice(
-          0,
-          Math.ceil(individualHulls.length / 2)
-        );
-        setHullData(limitedHulls);
+        // const limitedHulls = individualHulls.slice(
+        //   0,
+        //   Math.ceil(individualHulls.length / 2)
+        // );
+        // setHullData(limitedHulls);
+        setHullData(individualHulls);
         setGlobalHullData({
           ...globalProcessed,
           color: "#FFAA00",
@@ -312,10 +348,11 @@ const ThreeDVis = () => {
   };
 
   return (
-    <div style={{ display: "flex" }}>
+    <div style={{ display: "flex" , backgroundColor: "black"}}>
       {/* Sidebar */}
       <div
         style={{
+          marginTop: "150px",
           width: "200px",
           padding: "10px",
           backgroundColor: "#333",
@@ -340,35 +377,24 @@ const ThreeDVis = () => {
       </div>
 
       {/* Main 3D Plot */}
-      <div style={{ flexGrow: 1, position: "relative", padding: "10px" }}>
+      <div style={{ flexGrow: 1, position: "relative", padding: "10px" , backgroundColor: "black"}}>
         <h3 style={{ color: "#fff" }}>
           {isTestMode ? "Test Visualization" : "Training Visualization"}
         </h3>
         <div style={{ margin: "20px 0" }}>
-          <label
-            style={{ display: "block", marginBottom: "10px", color: "#fff" }}>
-            Z-axis Cutting Plane: {currentZ.toFixed(2)}
-            <input
-              type="range"
-              min={zRange[0]}
-              max={zRange[1]}
-              step={(zRange[1] - zRange[0]) / 100}
-              value={currentZ}
-              onChange={(e) => setCurrentZ(parseFloat(e.target.value))}
-              style={{ width: "100%", marginTop: "10px" }}
-            />
-          </label>
+          
           <button
             onClick={() => {
-              setSliceZ(currentZ);
+              // setSliceZ(currentZ);
               setModalOpen(true);
             }}
             style={{
               margin: "10px 0",
               padding: "8px 12px",
               cursor: "pointer",
+              
             }}>
-            Show Slice Options for Z = {currentZ.toFixed(2)}
+            Show Slice Options for Z-Axis
           </button>
         </div>
         <Plot
@@ -415,9 +441,9 @@ const ThreeDVis = () => {
           style={{ width: "100%", height: "80vh" }}
           useResizeHandler={true}
         />
-        <div style={overlayStyle}>
+        {/* <div style={overlayStyle}>
           <div>Use the slider to adjust Z.</div>
-        </div>
+        </div> */}
       </div>
 
       {/* Slice Modal */}
@@ -431,6 +457,32 @@ const ThreeDVis = () => {
             </button>
             <h4 style={{ color: "#fff" }}>Slice Options</h4>
             <div style={{ marginBottom: "10px", color: "#fff" }}>
+            <label
+            style={{ display: "block", marginBottom: "10px", color: "#fff" }}>
+            Z-axis Cutting Plane: {currentZ.toFixed(2)}
+            <input
+              type="range"
+              min={zRange[0]}
+              max={zRange[1]}
+              step={(zRange[1] - zRange[0]) / 100}
+              value={currentZ}
+              onChange={(e) =>
+              {
+                const newZ = parseFloat(e.target.value);
+                console.log("e :: ", newZ);
+                setCurrentZ(newZ);
+                setSliceZ(newZ);
+                // setHasSliced(false);
+                handleSlice(sliceZ);
+                setHasSliced(true);
+              }
+              }
+              style={{ width: "100%", marginTop: "10px" }}
+            />
+            <div style={{ textAlign: "center", margin: "0 0 10px", fontWeight: "bold" }}>
+          OR
+        </div>
+          </label>
               <label>
                 Enter Z coordinate:{" "}
                 <input
@@ -439,6 +491,9 @@ const ThreeDVis = () => {
                   onChange={(e) => {
                     const val = parseFloat(e.target.value);
                     setSliceZ(isNaN(val) ? currentZ : val);
+                    // setHasSliced(false);
+                    handleSlice(sliceZ);
+                setHasSliced(true);
                   }}
                   style={{ marginLeft: "10px", padding: "5px" }}
                 />
@@ -447,8 +502,10 @@ const ThreeDVis = () => {
             <button
               onClick={() => {
                 handleSlice(sliceZ);
+                setHasSliced(true);
               }}
               style={{
+                marginTop: "10px",
                 marginBottom: "10px",
                 padding: "8px 12px",
                 cursor: "pointer",
@@ -456,10 +513,11 @@ const ThreeDVis = () => {
               Cut
             </button>
             <p style={{ color: "#fff" }}>
-              Slicing at Z = {sliceZ.toFixed(2)}, Found {slicePoints.length}{" "}
-              points
+            {hasSliced
+          ? `Slicing at Z = ${sliceZ.toFixed(2)}, Found ${slicePoints.length} points`
+          : `Press 'Cut' to see Cross-Section of the plane.`}
             </p>
-            {slicePoints.length > 0 ? (
+            {hasSliced ?? slicePoints.length > 0 ? (
               <Plot
                 data={[
                   {
@@ -486,7 +544,7 @@ const ThreeDVis = () => {
                 config={{ responsive: true, displaylogo: false }}
               />
             ) : (
-              <p style={{ color: "#fff" }}>No points found on this plane.</p>
+              <p style={{ color: "#fff" }}>{hasSliced ? `No points found on this plane.` : ``}</p>
             )}
           </div>
         </div>
@@ -592,12 +650,13 @@ const modalContentStyle = {
   borderRadius: "8px",
   width: "80%",
   maxWidth: "600px",
+  overflowY: "auto",
   position: "relative",
 };
 
 const closeButtonStyle = {
   position: "absolute",
-  top: "10px",
+  top: "20px",
   right: "10px",
   backgroundColor: "#555",
   color: "#fff",
