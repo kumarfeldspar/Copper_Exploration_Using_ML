@@ -157,9 +157,10 @@ const ThreeDVis = () => {
         const x = parseFloat(row[xIdx]);
         const y = parseFloat(row[yIdx]);
         const z = parseFloat(row[zIdx]);
+        const grade = parseFloat(row[gradex]);
         if (isNaN(x) || isNaN(y) || isNaN(z)) continue;
         if (!clustersObj[holeid]) clustersObj[holeid] = [];
-        clustersObj[holeid].push([x, y, z]);
+        clustersObj[holeid].push([x, y, z, grade]);
       }
       console.log("Parsed clusters:", clustersObj);
       Object.entries(clustersObj).forEach(([holeid, points]) => {
@@ -200,7 +201,7 @@ const ThreeDVis = () => {
         setHullData(individualHulls);
         setGlobalHullData({
           ...globalProcessed,
-          color: "#FFAA00",
+          color: "#ffcf70",
           opacity: 0.5,
         });
       }
@@ -614,7 +615,7 @@ const ThreeDVis = () => {
             <p style={{ color: "#fff" }}>
             {hasSlicedZ
           ? `Slicing at Z = ${sliceZ.toFixed(2)}, Found ${slicePoints.length} points`
-          : `Press 'Cut' to see Cross-Section of the plane.`}
+          : ``}
             </p>
             {hasSlicedZ ?? slicePoints.length > 0 ? (
               <Plot
@@ -884,7 +885,17 @@ const ThreeDVis = () => {
                   z: selectedHole.originalPoints.map((p) => p[2]),
                   marker: {
                     size: 3,
-                    color: selectedHole.color,
+                    // color: selectedHole.color,
+                    color: selectedHole.originalPoints.map((p) => p[3]),
+                    // opacity: 0.8,
+                    colorscale: "Viridis", // Try also: "Jet", "Hot", "Portland", etc.
+                    colorbar: {
+                      title: "Grade",
+                      thickness: 10,
+                      len: 0.5,
+                    },
+                    cmin: Math.min(...selectedHole.originalPoints.map((p) => p[3])),
+                    cmax: Math.max(...selectedHole.originalPoints.map((p) => p[3])),
                     opacity: 0.8,
                   },
                   name: "Points",
