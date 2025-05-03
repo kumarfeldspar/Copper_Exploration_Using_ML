@@ -1,5 +1,3 @@
-// src/features/estimationData/estimationDataSlice.js
-
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { testThunk } from "./testThunk";
 import { trainThunk } from "./trainThunk";
@@ -10,14 +8,15 @@ const initialState = {
   selectedInputHeaders: [],
   selectedOutputHeaders: [],
   parsedData: [],
-  csvFile: null, // Added property to store the CSV file
-  csvTestFile:null,
-  csvTrainingFile:null,
+  csvFile: null,
+  csvTestFile: null,
+  csvTrainingFile: null,
   isTraining: false,
   isTesting: false,
   trainingPlot: null,
-  testPlot: null, // Added to store the test plot URL
-  isTestMode: false, // New state to check if the user is in test mode, defaulting to false (training mode)
+  testPlot: null,
+  isTestMode: false,
+  extractedFiles: {}, // Moved into initialState
   // GBM Parameters
   gbm_n_estimators: 30,
   gbm_max_depth: 30,
@@ -60,11 +59,9 @@ const estimationDataSlice = createSlice({
   name: "estimationData",
   initialState,
   reducers: {
-    // This reducer updates any field in the state, including the CSV file
     handleChange: (state, { payload: { name, value } }) => {
       state[name] = value;
     },
-    // New reducer to toggle between test and training mode
     toggleTestMode: (state) => {
       state.isTestMode = !state.isTestMode;
     },
@@ -75,17 +72,22 @@ const estimationDataSlice = createSlice({
         state.isTesting = true;
       })
       .addCase(testData.fulfilled, (state, { payload }) => {
+        console.log(state,payload,"State and Payload in TestData Fulfilled")
         state.isTesting = false;
-        const pngFileKey = Object.keys(payload).find((key) =>
+        state.csvFile= payload.csvFile; // Store the CSV file
+        state.csvTestFile = payload.csvFile; // Store the URL
+        state.extractedFiles = payload.extractedFiles; // Store extracted files
+        // Find and set testPlot if a .png file exists in extractedFiles
+        const pngFileKey = Object.keys(payload.extractedFiles).find((key) =>
           key.endsWith(".png")
         );
         if (pngFileKey) {
-          state.testPlot = payload[pngFileKey];
+          state.testPlot = payload.extractedFiles[pngFileKey];
         }
       })
       .addCase(testData.rejected, (state, { payload }) => {
         state.isTesting = false;
-        toast.error("Testing failed. Please try again.");
+        toast.error(payload || "Testing failed. Please try again.");
       })
       .addCase(trainData.pending, (state) => {
         state.isTraining = true;
@@ -97,7 +99,9 @@ const estimationDataSlice = createSlice({
       .addCase(trainData.rejected, (state, { payload }) => {
         state.isTraining = false;
         console.error(payload);
-        toast.error("Training failed. Please check your parameters.");
+        toast.error(
+          payload || "Training failed. Please check your parameters."
+        );
       });
   },
 });

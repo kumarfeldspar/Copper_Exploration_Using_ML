@@ -1,4 +1,4 @@
-// src/features/estimationData/testThunk.js
+
 
 import customFetch, { checkForUnauthorizedResponse } from "../../utils/axios";
 import JSZip from "jszip";
@@ -23,6 +23,18 @@ export const testThunk = async (testData, thunkAPI) => {
     // Initialize JSZip for extracting files from the zip
     const zip = await JSZip.loadAsync(zipBlob);
 
+    // Find the first CSV file
+    const csvFileKey = Object.keys(zip.files).find((key) =>
+      key.endsWith(".csv")
+    );
+    let csvFile = null;
+    if (csvFileKey) {
+      const csvBlob = await zip.files[csvFileKey].async("blob");
+      csvFile = new File([csvBlob], csvFileKey, { type: "text/csv" });
+    }
+    
+    console.log(csvFile,"Final CSV File");
+
     // Initialize an object to hold extracted file URLs
     const extractedFiles = {};
 
@@ -35,8 +47,8 @@ export const testThunk = async (testData, thunkAPI) => {
       })
     );
 
-    // Return the extracted file URLs, e.g., { "test_results.csv": csvUrl, "test_plot.png": pngUrl }
-    return extractedFiles;
+    // Return the extracted file URLs and the csvFile
+    return  {extractedFiles,csvFile};
   } catch (error) {
     // Log the error for debugging
     console.error("Testing failed:", error);

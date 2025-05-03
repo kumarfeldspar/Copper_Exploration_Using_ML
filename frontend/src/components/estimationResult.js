@@ -10,6 +10,7 @@ const EstimationResult = () => {
   const dispatch = useDispatch();
 
   const currentPlot = isTestMode ? testPlot : trainingPlot;
+  const activeFile = isTestMode ? testPlot : trainingPlot;  
 
   const downloadPlotFile = () => {
     const element = document.createElement("a");

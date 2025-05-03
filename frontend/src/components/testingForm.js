@@ -53,6 +53,7 @@ const TestingForm = () => {
   const handleFileChange = (event) => {
     const file = event.target.files[0];
     // Save CSV file in Redux store
+    console.log(file, "File in TestingForm");
     dispatch(handleChange({ name: "csvFile", value: file }));
     dispatch(handleChange({name: "csvTestFile", value: file}));
     if (file) {
@@ -131,10 +132,30 @@ const TestingForm = () => {
       formData.append("params", JSON.stringify(paramsObject));
     }
 
+    // dispatch(testData(formData))
+    //   .unwrap()
+    //   .then((fileUrls) => {
+    //     console.log(fileUrls, "File URLs in TestingForm");
+    //     Object.entries(fileUrls).forEach(([filename, fileUrl]) => {
+    //       const link = document.createElement("a");
+    //       link.href = fileUrl;
+    //       link.setAttribute("download", filename);
+    //       document.body.appendChild(link);
+    //       link.click();
+    //       document.body.removeChild(link);
+    //     });
+    //     toast.success("Testing completed successfully.");
+    //   })
+    //   .catch((error) => {
+    //     toast.error(`Testing failed: ${error.result}`);
+    //   });
     dispatch(testData(formData))
       .unwrap()
-      .then((fileUrls) => {
-        Object.entries(fileUrls).forEach(([filename, fileUrl]) => {
+      .then(({ extractedFiles }) => {
+        console.log(extractedFiles, "Extracted files");
+
+        Object.entries(extractedFiles).forEach(([filename, fileUrl]) => {
+          // create an <a> tag and click it to force download
           const link = document.createElement("a");
           link.href = fileUrl;
           link.setAttribute("download", filename);
@@ -142,11 +163,13 @@ const TestingForm = () => {
           link.click();
           document.body.removeChild(link);
         });
+
         toast.success("Testing completed successfully.");
       })
       .catch((error) => {
         toast.error(`Testing failed: ${error.result}`);
       });
+
   };
 
   return (

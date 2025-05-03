@@ -85,20 +85,24 @@ def gbmRakhaTest(csvData, selectedInputHeaders, selectedOutputHeaders):
 
         # Strip whitespace from column names
         df.columns = df.columns.str.strip()
+        print(df.columns)
 
-        # Data processing
+        # Data processing: remove all-zero rows and zero outputs
         df = df.loc[(df != 0).any(axis=1)]
         df = df[df[selectedOutputHeaders[0]] != 0]
-        df = df.loc[:, selectedInputHeaders + selectedOutputHeaders]
 
-        # Feature variables
-        X = df.drop(selectedOutputHeaders, axis=1).to_numpy()
+        # Select only input, output, and holeid for the final dataframe
+        # <-- Minimal change: include 'holeid' in the output
+        df = df.loc[:, ['holeid'] + selectedInputHeaders + selectedOutputHeaders]
+
+        # Prepare features and target
+        X = df[selectedInputHeaders].to_numpy()
         y = df[selectedOutputHeaders].values.ravel()
 
         # Make predictions
         predictions = model.predict(X)
 
-        # Calculate R^2 and regression line equation
+        # Calculate R^2 and regression equation
         r2 = r2_score(y, predictions)
         slope, intercept = np.polyfit(y, predictions, 1)
         regression_eq = f"y = {slope:.4f}x + {intercept:.4f}"
@@ -106,21 +110,21 @@ def gbmRakhaTest(csvData, selectedInputHeaders, selectedOutputHeaders):
         # Add predictions to the DataFrame
         df[f'Predicted_{selectedOutputHeaders[0]}'] = predictions
 
-        # Save the predictions to a CSV file
+        # Save the predictions (with holeid) to CSV
         outfile = 'gbmreg_predictions.csv'
         df.to_csv(outfile, index=False)
 
-        # Plot Actual vs Predicted with regression line equation and R^2
+        # Plot Actual vs Predicted
         plt.figure()
-        plt.scatter(y, predictions, color='green', label="Data points")
-        plt.plot(y, slope * y + intercept, color='blue', linestyle="--", label=f"{regression_eq}\n$R^2$ = {r2:.4f}")
+        plt.scatter(y, predictions, label="Data points")
+        plt.plot(y, slope * y + intercept, linestyle="--", label=f"{regression_eq}\n$R^2$ = {r2:.4f}")
         plt.xlabel("Actual Values")
         plt.ylabel("Predicted Values")
         plt.title("GBMREG Test: Actual vs Predicted")
         plt.legend()
         plt.tight_layout()
 
-        # Save the plot
+        # Save the plot image
         temp_file = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
         plt.savefig(temp_file.name)
         plt.close()
@@ -130,3 +134,4 @@ def gbmRakhaTest(csvData, selectedInputHeaders, selectedOutputHeaders):
     except Exception as e:
         print(f"Error in gbmRakhaTest: {e}")
         return None, None
+

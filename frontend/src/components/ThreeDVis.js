@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import Plot from "react-plotly.js";
 import convexhull from "convex-hull";
-import { useSelector } from "react-redux";
+import { useSelector, useDispatch } from "react-redux";
 
 // ----- Helper Functions -----
 const isZeroVector = (v, epsilon = 1e-6) =>
@@ -13,500 +13,279 @@ const crossProduct = (a, b) => [
   a[0] * b[1] - a[1] * b[0],
 ];
 
-const normalize = (v) => {
-  const mag = Math.sqrt(v.reduce((s, x) => s + x * x, 0));
-  return v.map((x) => x / (mag || 1));
-};
-
-const dot = (a, b) => a.reduce((s, ai, i) => s + ai * b[i], 0);
-
-const areCollinear = (points) => {
-  if (points.length < 3) return true;
-  const A = points[0];
-  const B = points[1];
-  const AB = [B[0] - A[0], B[1] - A[1], B[2] - A[2]];
-  for (let i = 2; i < points.length; i++) {
-    const P = points[i];
-    const AP = [P[0] - A[0], P[1] - A[1], P[2] - A[2]];
-    const cp = crossProduct(AP, AB);
-    if (!isZeroVector(cp)) return false;
-  }
-  return true;
-};
-
 function processCluster(points) {
   if (points.length < 4) return { points: [], faces: [] };
   try {
     const hull = convexhull(points);
-    const hullIndices = [...new Set(hull.flat())];
-    const hullVertices = hullIndices.map((i) => points[i]);
+    const uniqueIdx = [...new Set(hull.flat())];
+    const verts = uniqueIdx.map((i) => points[i]);
     const indexMap = new Map();
-    hullIndices.forEach((originalIdx, newIdx) =>
-      indexMap.set(originalIdx, newIdx)
-    );
-    const remappedHull = hull.map(([i, j, k]) => [
+    uniqueIdx.forEach((orig, idx) => indexMap.set(orig, idx));
+    const faces = hull.map(([i, j, k]) => [
       indexMap.get(i),
       indexMap.get(j),
       indexMap.get(k),
     ]);
-    return { points: hullVertices, faces: remappedHull };
+    return { points: verts, faces };
   } catch (e) {
-    console.error("Error computing convex hull:", e);
+    console.error("Convex hull error:", e);
     return { points: [], faces: [] };
   }
 }
 
-// const colors = ["#FF5555", "#55FF55", "#5555FF"];
-
-// const colors = [
-//   "#FF5555", // Red
-//   "#55FF55", // Green
-//   "#5555FF", // Blue
-//   "#FFAA00", // Orange
-//   "#AA00FF", // Purple
-//   "#00AAAA", // Teal
-//   "#FF00AA", // Pink
-//   "#AAAA00", // Olive
-//   "#00AAFF", // Sky Blue
-//   "#AA5500", // Brown
-//   "#555555", // Gray
-// ];
-
 const colors = [
-  "#FF6B6B", // Bright Red
-  "#6BCB77", // Mint Green
-  "#4D96FF", // Sky Blue
-  "#FFD93D", // Soft Yellow
-  "#FF6F91", // Pinkish
-  "#6A4C93", // Purple
-  "#38B6FF", // Light Blue
-  "#FF9F1C", // Orange
-  "#9DFF00", // Lime
-  "#F15BB5", // Rose
-  "#00F5D4", // Aqua
+  "#FF6B6B",
+  "#6BCB77",
+  "#4D96FF",
+  "#FFD93D",
+  "#FF6F91",
+  "#6A4C93",
+  "#38B6FF",
+  "#FF9F1C",
+  "#9DFF00",
+  "#F15BB5",
+  "#00F5D4",
 ];
 
-
-
-// ----- Main Component -----
 const ThreeDVis = () => {
-  // Get CSV files and test mode flag from Redux store.
-  const { csvFile, csvTrainingFile, csvTestFile, isTestMode } = useSelector(
-    (store) => store.estimationData
+  const { csvTrainingFile, csvTestFile, isTestMode } = useSelector(
+    (state) => state.estimationData
   );
-  const activeCsvFile = isTestMode ? csvTestFile : csvTrainingFile;
+  useEffect(() => {
+    console.log(csvTestFile,isTestMode, "CSV Test File in ThreeDVis");
+  }, [csvTestFile,isTestMode]);
+  const dispatch = useDispatch();
+  const activeFile = isTestMode ? csvTestFile : csvTrainingFile;
+  useEffect(()=>{
+    console.log(activeFile, "Active File in ThreeDVis")
+  },[activeFile])
 
-  // Main state variables.
-  const [currentZ, setCurrentZ] = useState(0);
-  const [currentX, setCurrentX] = useState(0);
-  const [currentY, setCurrentY] = useState(0);
   const [hullData, setHullData] = useState([]);
-  const [globalHullData, setGlobalHullData] = useState(null);
+  const [globalHull, setGlobalHull] = useState(null);
   const [xRange, setXRange] = useState([-10, 10]);
   const [yRange, setYRange] = useState([-10, 10]);
   const [zRange, setZRange] = useState([-10, 10]);
-  const [modalOpenZ, setModalOpenZ] = useState(false);
-  const [modalOpenX, setModalOpenX] = useState(false);
-  const [modalOpenY, setModalOpenY] = useState(false);
+  const [currentX, setCurrentX] = useState(0);
+  const [currentY, setCurrentY] = useState(0);
+  const [currentZ, setCurrentZ] = useState(0);
+
+  // Slice modal state
   const [slicePoints, setSlicePoints] = useState([]);
-  const [sliceZ, setSliceZ] = useState(currentZ);
-  const [sliceX, setSliceX] = useState(currentX);
-  const [sliceY, setSliceY] = useState(currentY);
-  const [camera, setCamera] = useState({ eye: { x: 1.5, y: 1.5, z: 1.5 } });
-  const [hasSlicedZ, setHasSlicedZ] = useState(false);
-  const [hasSlicedX, setHasSlicedX] = useState(false);
-  const [hasSlicedY, setHasSlicedY] = useState(false);
+  const [modalAxis, setModalAxis] = useState(null);
 
-
-  // State for detailed view modal (sidebar double-click)
-  const [detailModalOpen, setDetailModalOpen] = useState(false);
+  const [detailModal, setDetailModal] = useState(false);
   const [selectedHole, setSelectedHole] = useState(null);
 
-  // ----- CSV Processing -----
+  // Camera
+  const [camera, setCamera] = useState({ eye: { x: 1.5, y: 1.5, z: 1.5 } });
+
+  // Read CSV on file or mode change
   useEffect(() => {
-    if (!activeCsvFile) return;
+    if (!activeFile) return;
+    setHullData([]);
+    setGlobalHull(null);
     const reader = new FileReader();
-    reader.onload = (e) => {
-      const csvText = e.target.result;
-      const lines = csvText.split("\n").filter((line) => line.trim() !== "");
-      if (lines.length < 2) {
-        console.log("CSV has insufficient data.");
-        return;
-      }
+    reader.onload = ({ target }) => {
+      const lines = target.result.split("\n").filter((l) => l.trim());
       const headers = lines[0].split(",").map((h) => h.trim());
-      const holeidIdx = headers.indexOf("holeid");
-      const xIdx = headers.indexOf("X");
-      const yIdx = headers.indexOf("Y");
-      const zIdx = headers.indexOf("Z");
-      const gradex = headers.indexOf("GRADE");
-      if (holeidIdx === -1 || xIdx === -1 || yIdx === -1 || zIdx === -1) {
-        console.log("Required headers missing:", {
-          holeidIdx,
-          xIdx,
-          yIdx,
-          zIdx,
-          gradex,
-        });
-        return;
-      }
-      const clustersObj = {};
-      for (let i = 1; i < lines.length; i++) {
-        const row = lines[i].split(",").map((item) => item.trim());
-        if (row.length !== headers.length) continue;
-        const holeid = row[holeidIdx];
-        const x = parseFloat(row[xIdx]);
-        const y = parseFloat(row[yIdx]);
-        const z = parseFloat(row[zIdx]);
-        const grade = parseFloat(row[gradex]);
-        if (isNaN(x) || isNaN(y) || isNaN(z)) continue;
-        if (!clustersObj[holeid]) clustersObj[holeid] = [];
-        clustersObj[holeid].push([x, y, z, grade]);
-      }
-      console.log("Parsed clusters:", clustersObj);
-      Object.entries(clustersObj).forEach(([holeid, points]) => {
-        console.log(
-          `Hole ${holeid}: ${
-            areCollinear(points) ? "collinear" : "not collinear"
-          }`
-        );
+      const idx = {
+        holeid: headers.indexOf("holeid"),
+        x: headers.indexOf("X"),
+        y: headers.indexOf("Y"),
+        z: headers.indexOf("Z"),
+        grade: headers.indexOf("GRADE"),
+      };
+      if (Object.values(idx).some((i) => i < 0)) return;
+
+      const clusters = {};
+      // print header info
+      console.log("Header info:", headers);
+      // print first 5 lines of data
+      console.log("First 5 lines of data:", lines.slice(0, 5));
+
+      lines.slice(1).forEach((row) => {
+        const cols = row.split(",").map((c) => c.trim());
+        const hole = cols[idx.holeid];
+        const x = parseFloat(cols[idx.x]);
+        const y = parseFloat(cols[idx.y]);
+        const z = parseFloat(cols[idx.z]);
+        const g = parseFloat(cols[idx.grade]);
+        if ([x, y, z].some((n) => isNaN(n))) return;
+        clusters[hole] = clusters[hole] || [];
+        clusters[hole].push([x, y, z, g]);
       });
-      const clusterKeys = Object.keys(clustersObj);
-      const individualHulls = clusterKeys.map((holeid, idx) => {
-        const clusterPoints = clustersObj[holeid];
-        const processed = processCluster(clusterPoints);
-        const color = colors[idx % colors.length];
+
+      const allPts = Object.values(clusters).flat();
+      // compute ranges
+      const xs = allPts.map((p) => p[0]);
+      const ys = allPts.map((p) => p[1]);
+      const zs = allPts.map((p) => p[2]);
+      const xr = [Math.min(...xs) - 1, Math.max(...xs) + 1];
+      const yr = [Math.min(...ys) - 1, Math.max(...ys) + 1];
+      const zr = [Math.min(...zs) - 1, Math.max(...zs) + 1];
+      setXRange(xr);
+      setYRange(yr);
+      setZRange(zr);
+      const midX = (xr[0] + xr[1]) / 2;
+      const midY = (yr[0] + yr[1]) / 2;
+      const midZ = (zr[0] + zr[1]) / 2;
+      setCurrentX(midX);
+      setCurrentY(midY);
+      setCurrentZ(midZ);
+
+      // process clusters
+      const processed = Object.keys(clusters).map((key, i) => {
+        const pts = clusters[key];
+        const hull = processCluster(pts);
         return {
-          originalPoints: clusterPoints,
-          ...processed,
-          color,
-          name: holeid,
-          showPointsOnly:processed.points.length === 0,
+          name: key,
+          original: pts,
+          ...hull,
+          color: colors[i % colors.length],
         };
       });
-      const allGlobalPoints = clusterKeys.flatMap((key) => clustersObj[key]);
-      const globalProcessed = processCluster(allGlobalPoints);
-      if (isTestMode) {
-        setHullData(individualHulls);
-        setGlobalHullData({
-          ...globalProcessed,
-          color: "#AAAAAA",
-          opacity: 0.3,
-        });
-      } else {
-        // const limitedHulls = individualHulls.slice(
-        //   0,
-        //   Math.ceil(individualHulls.length / 2)
-        // );
-        // setHullData(limitedHulls);
-        setHullData(individualHulls);
-        setGlobalHullData({
-          ...globalProcessed,
-          color: "#ffcf70",
-          opacity: 0.5,
-        });
-      }
-      let minX = Infinity,
-        maxX = -Infinity,
-        minY = Infinity,
-        maxY = -Infinity,
-        minZ = Infinity,
-        maxZ = -Infinity;
-      allGlobalPoints.forEach((p) => {
-        minX = Math.min(minX, p[0]);
-        maxX = Math.max(maxX, p[0]);
-        minY = Math.min(minY, p[1]);
-        maxY = Math.max(maxY, p[1]);
-        minZ = Math.min(minZ, p[2]);
-        maxZ = Math.max(maxZ, p[2]);
+      setHullData(processed);
+      setGlobalHull({
+        ...processCluster(allPts),
+        color: isTestMode ? "#AAA" : "#ffcf70",
+        opacity: isTestMode ? 0.3 : 0.5,
       });
-      setXRange([minX - 1, maxX + 1]);
-      setYRange([minY - 1, maxY + 1]);
-      setZRange([minZ - 1, maxZ + 1]);
-      setCurrentZ((minZ + maxZ) / 2);
-      setSliceZ((minZ + maxZ) / 2);
-      setCurrentX((minX + maxX) / 2);
-      setSliceX((minX + maxX) / 2);
-      setCurrentY((minY + maxY) / 2);
-      setSliceY((minY + maxY) / 2);
     };
-    reader.readAsText(activeCsvFile);
-  }, [activeCsvFile, isTestMode]);
+    reader.readAsText(activeFile);
+  }, [activeFile, isTestMode, csvTestFile]);
 
-  // ----- Slicing by Z Plane -----
-  // Slice the model at a given Z value.
-  const handleSliceZ = (zVal) => {
-    const targetZ =
-      zVal !== undefined && !isNaN(zVal)
-        ? zVal
-        : isNaN(sliceZ)
-        ? currentZ
-        : sliceZ;
-    let sliced = [];
-    hullData.forEach((cluster) => {
-      cluster.originalPoints.forEach((p) => {
-        if (Math.abs(p[2] - targetZ) < 1) {
-          sliced.push({
-            x: p[0],
-            y: p[1],
-            cluster: cluster.name,
-            color: cluster.color,
+  // Slice handlers
+  const slice = (axis, val) => {
+    const pts = [];
+    hullData.forEach(({ original, name, color }) => {
+      original.forEach((p) => {
+        if (
+          (axis === "X" && Math.abs(p[0] - val) < 1) ||
+          (axis === "Y" && Math.abs(p[1] - val) < 1) ||
+          (axis === "Z" && Math.abs(p[2] - val) < 1)
+        ) {
+          pts.push({
+            x: axis === "X" ? p[1] : p[0],
+            y: axis === "Z" ? p[2] : p[axis === "Y" ? 2 : 1],
+            cluster: name,
+            color,
           });
         }
       });
     });
-    console.log(`Slicing at Z = ${targetZ}, found ${sliced.length} points`);
-    setSlicePoints(sliced);
+    setSlicePoints(pts);
   };
 
-  const handleSliceX = (xVal) => {
-    const targetX =
-      xVal !== undefined && !isNaN(xVal)
-        ? xVal
-        : isNaN(sliceX)
-        ? currentX
-        : sliceX;
-    let sliced = [];
-    hullData.forEach((cluster) => {
-      cluster.originalPoints.forEach((p) => {
-        if (Math.abs(p[0] - targetX) < 1) {
-          sliced.push({
-            z: p[2],
-            y: p[1],
-            cluster: cluster.name,
-            color: cluster.color,
-          });
-        }
-      });
-    });
-    console.log(`Slicing at X = ${targetX}, found ${sliced.length} points`);
-    setSlicePoints(sliced);
-  };
-
-  const handleSliceY = (yVal) => {
-    const targetY =
-      yVal !== undefined && !isNaN(yVal)
-        ? yVal
-        : isNaN(sliceY)
-        ? currentY
-        : sliceY;
-    let sliced = [];
-    hullData.forEach((cluster) => {
-      cluster.originalPoints.forEach((p) => {
-        if (Math.abs(p[2] - targetY) < 1) {
-          sliced.push({
-            x: p[0],
-            z: p[2],
-            cluster: cluster.name,
-            color: cluster.color,
-          });
-        }
-      });
-    });
-    console.log(`Slicing at Y = ${targetY}, found ${sliced.length} points`);
-    setSlicePoints(sliced);
-  };
-
-  // Compute axis ranges for a set of points.
-  const getDetailRanges = (points) => {
-    if (points.length === 0) return { x: [-1, 1], y: [-1, 1], z: [-1, 1] };
-    const xs = points.map((p) => p[0]);
-    const ys = points.map((p) => p[1]);
-    const zs = points.map((p) => p[2]);
-    return {
-      x: [Math.min(...xs) - 1, Math.max(...xs) + 1],
-      y: [Math.min(...ys) - 1, Math.max(...ys) + 1],
-      z: [Math.min(...zs) - 1, Math.max(...zs) + 1],
-    };
-  };
-
-  // ----- 3D Plot Traces -----
+  // Build traces
   const traces = useMemo(() => {
-    // Helper: create a mesh trace from a hull.
-    const createMeshTrace = (
-      hull,
-      color,
-      name,
-      opacity,
-      showBelowOnly = true
-    ) => {
-      if (!hull?.points?.length || !hull?.faces?.length) return null;
-      const filteredFaces = showBelowOnly
-        ? hull.faces.filter(
-            ([i, j, k]) =>
-              hull.points[i][2] <= currentZ &&
-              hull.points[j][2] <= currentZ &&
-              hull.points[k][2] <= currentZ
-          )
-        : hull.faces;
+    const meshTrace = (h, showBelow) => {
+      if (!h.points?.length) return null;
+      const faces = showBelow
+        ? h.faces.filter(([i, j, k]) => {
+            const ps = h.points;
+            return (
+              ps[i][2] <= currentZ &&
+              ps[j][2] <= currentZ &&
+              ps[k][2] <= currentZ
+            );
+          })
+        : h.faces;
       return {
         type: "mesh3d",
-        x: hull.points.map((p) => p[0]),
-        y: hull.points.map((p) => p[1]),
-        z: hull.points.map((p) => p[2]),
-        i: filteredFaces.map((f) => f[0]),
-        j: filteredFaces.map((f) => f[1]),
-        k: filteredFaces.map((f) => f[2]),
-        color,
-        opacity,
-        name,
+        x: h.points.map((p) => p[0]),
+        y: h.points.map((p) => p[1]),
+        z: h.points.map((p) => p[2]),
+        i: faces.map((f) => f[0]),
+        j: faces.map((f) => f[1]),
+        k: faces.map((f) => f[2]),
+        color: h.color,
+        opacity: h.opacity || 0.7,
+        name: h.name || "",
         flatshading: true,
       };
     };
-
-    // Mesh traces for each cluster.
-    const meshTraces = hullData.map((hull) =>
-      createMeshTrace(hull, hull.color, hull.name + " hull", 0.7)
-    );
-    // Scatter traces for points.
-    const scatterTraces = hullData.map((hull) => ({
+    const mesh = hullData.map((h) => meshTrace(h, true));
+    const global = globalHull && meshTrace(globalHull, false);
+    const scat = hullData.map((h) => ({
       type: "scatter3d",
       mode: "markers",
-      x: hull.originalPoints.map((p) => p[0]),
-      y: hull.originalPoints.map((p) => p[1]),
-      z: hull.originalPoints.map((p) => p[2]),
-      marker: {
-        size: 3,
-        color: hull.color,
-        opacity: 0.8,
-        line: { width: 0 },
-      },
-      hovertemplate:
-        "Hole: " +
-        hull.name +
-        "<br>X: %{x}<br>Y: %{y}<br>Z: %{z}<extra></extra>",
-      name: `${hull.name} points`,
+      x: h.original.map((p) => p[0]),
+      y: h.original.map((p) => p[1]),
+      z: h.original.map((p) => p[2]),
+      marker: { size: 3, color: h.color, opacity: 0.8, line: { width: 0 } },
+      hovertemplate: `Hole: ${h.name}<br>X:%{x}<br>Y:%{y}<br>Z:%{z}<extra></extra>`,
+      name: `${h.name} pts`,
     }));
-    // Global hull trace.
-    const globalTrace = createMeshTrace(
-      globalHullData,
-      globalHullData?.color,
-      "Global Hull",
-      globalHullData?.opacity,
-      false
-    );
-    return [...meshTraces, globalTrace, ...scatterTraces].filter(Boolean);
-  }, [hullData, globalHullData, currentZ]);
+    return [...mesh, global, ...scat].filter(Boolean);
+  }, [hullData, globalHull, currentZ]);
 
-  // ----- Sidebar for Detailed View -----
-  const handleSideNameDoubleClick = (holeid) => {
-    const selected = hullData.find((h) => h.name === holeid);
-    if (selected) {
-      setSelectedHole(selected);
-      setDetailModalOpen(true);
-    }
-  };
-
-  // ----- Overlay Style -----
-  const overlayStyle = {
-    position: "absolute",
-    bottom: "10px",
-    left: "10px",
-    backgroundColor: "rgba(0,0,0,0.7)",
-    color: "#fff",
-    padding: "10px",
-    borderRadius: "4px",
-    zIndex: 10,
-  };
+  const plotKey = activeFile ? `${activeFile.name}-${isTestMode}` : "empty";
 
   return (
-    <div style={{ display: "flex" , backgroundColor: "black"}}>
+    <div style={{ display: "flex", backgroundColor: "#000" }}>
       {/* Sidebar */}
       <div
         style={{
-          marginTop: "150px",
-          width: "200px",
-          padding: "10px",
+          width: 200,
+          padding: 10,
           backgroundColor: "#333",
           color: "#fff",
+          marginTop: 150,
         }}>
         <h4>Holes</h4>
-        <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
-          {hullData.map((hull) => (
+        <ul style={{ listStyle: "none", padding: 0 }}>
+          {hullData.map((h) => (
             <li
-              key={hull.name}
+              key={h.name}
+              onDoubleClick={() => {
+                setSelectedHole(h);
+                setDetailModal(true);
+              }}
               style={{
-                padding: "5px",
+                padding: 5,
                 cursor: "pointer",
                 borderBottom: "1px solid #555",
-              }}
-              onDoubleClick={() => handleSideNameDoubleClick(hull.name)}
-              title="Double-click to view details">
-              {hull.name}
+              }}>
+              {h.name}
             </li>
           ))}
         </ul>
       </div>
 
-      {/* Main 3D Plot */}
-      <div style={{ flexGrow: 1, position: "relative", padding: "10px" , backgroundColor: "black"}}>
+      {/* Main Plot */}
+      <div style={{ flex: 1, padding: 10, backgroundColor: "#000" }}>
         <h3 style={{ color: "#fff" }}>
           {isTestMode ? "Test Visualization" : "Training Visualization"}
         </h3>
-        <div style={{ margin: "20px 0" }}>
-          <div style={{ display: "flex", gap: "10px" }}>
+        <div style={{ display: "flex", gap: 10, marginBottom: 20 }}>
+          <button
+            onClick={() => dispatch({ type: "SET_TEST_MODE", payload: true })}
+            style={{ padding: 8, cursor: "pointer" }}>
+            Test
+          </button>
+          {["X", "Y", "Z"].map((ax) => (
             <button
-              onClick={() =>{ 
-                setSlicePoints([]);
-                setHasSlicedZ(false);
-                setHasSlicedX(false);
-                setHasSlicedY(false);
-                setModalOpenX(true);
-                }}
-              style={{
-                padding: "8px 12px",
-                cursor: "pointer",
-              }}
-            >
-              Show Slice Options for X-Axis
-            </button>
-
-            <button
+              key={ax}
               onClick={() => {
+                setModalAxis(ax);
                 setSlicePoints([]);
-                setHasSlicedZ(false);
-                setHasSlicedX(false);
-                setHasSlicedY(false);
-                setModalOpenY(true);
-                }}
-              style={{
-                padding: "8px 12px",
-                cursor: "pointer",
               }}
-            >
-              Show Slice Options for Y-Axis
+              style={{ padding: 8, cursor: "pointer" }}>
+              Slice {ax}
             </button>
-
-            <button
-              onClick={() => {
-                setSlicePoints([]);
-                setHasSlicedZ(false);
-                setHasSlicedX(false);
-                setHasSlicedY(false);
-                setModalOpenZ(true);
-                }}
-              style={{
-                padding: "8px 12px",
-                cursor: "pointer",
-              }}
-            >
-              Show Slice Options for Z-Axis
-            </button>
-          </div>
+          ))}
         </div>
-
         <Plot
+          key={plotKey}
           data={traces}
-          onRelayout={(eventData) => {
-            if (eventData["scene.camera"]) {
-              setCamera(eventData["scene.camera"]);
-            }
-          }}
           layout={{
-            title: `3D Clusters from CSV Data (${
-              isTestMode ? "Test" : "Training"
-            })`,
+            title: `3D Clusters (${isTestMode ? "Test" : "Training"})`,
             margin: { l: 0, r: 0, b: 0, t: 30 },
+            paper_bgcolor: "#222",
+            font: { color: "#fff" },
             scene: {
+              bgcolor: "#111",
+              camera,
               aspectmode: "manual",
               aspectratio: { x: 1.5, y: 1, z: 2 },
               xaxis: {
@@ -527,433 +306,200 @@ const ThreeDVis = () => {
                 gridcolor: "#444",
                 zerolinecolor: "#444",
               },
-              camera: camera,
-              bgcolor: "#111",
             },
-            paper_bgcolor: "#222",
-            font: { color: "#fff" },
-            uirevision: "fixed",
           }}
           config={{ responsive: true, displaylogo: false }}
           style={{ width: "100%", height: "80vh" }}
-          useResizeHandler={true}
+          onRelayout={(data) =>
+            data["scene.camera"] && setCamera(data["scene.camera"])
+          }
+          useResizeHandler
         />
-        {/* <div style={overlayStyle}>
-          <div>Use the slider to adjust Z.</div>
-        </div> */}
-      </div>
 
-      {/* Slice Modal */}
-      {modalOpenZ && (
-        <div style={modalStyle}>
-          <div style={modalContentStyle}>
-            <button
-              style={closeButtonStyle}
-              onClick={() => setModalOpenZ(false)}>
-              Close
-            </button>
-            <h4 style={{ color: "#fff" }}>Slice Options</h4>
-            <div style={{ marginBottom: "10px", color: "#fff" }}>
-            <label
-            style={{ display: "block", marginBottom: "10px", color: "#fff" }}>
-            Z-axis Cutting Plane: {currentZ.toFixed(2)}
-            <input
-              type="range"
-              min={zRange[0]}
-              max={zRange[1]}
-              step={(zRange[1] - zRange[0]) / 100}
-              value={currentZ}
-              onChange={(e) =>
-              {
-                const newZ = parseFloat(e.target.value);
-                console.log("e :: ", newZ);
-                setCurrentZ(newZ);
-                setSliceZ(newZ);
-                // setHasSliced(false);
-                handleSliceZ(sliceZ);
-                setHasSlicedZ(true);
-              }
-              }
-              style={{ width: "100%", marginTop: "10px" }}
-            />
-            <div style={{ textAlign: "center", margin: "0 0 10px", fontWeight: "bold" }}>
-          OR
-        </div>
-          </label>
-              <label>
-                Enter Z coordinate:{" "}
-                <input
-                  type="number"
-                  value={sliceZ}
-                  onChange={(e) => {
-                    const val = parseFloat(e.target.value);
-                    setSliceZ(isNaN(val) ? currentZ : val);
-                    setCurrentZ(isNaN(val) ? sliceZ : val);
-                    // setHasSliced(false);
-                    handleSliceZ(sliceZ);
-                setHasSlicedZ(true);
-                  }}
-                  style={{ marginLeft: "10px", padding: "5px" }}
-                />
-              </label>
-            </div>
-            {/* <button
-              onClick={() => {
-                handleSliceZ(sliceZ);
-                setHasSlicedZ(true);
-                setHasSlicedX(false);
-                setHasSlicedY(false);
-              }}
-              style={{
-                marginTop: "10px",
-                marginBottom: "10px",
-                padding: "8px 12px",
-                cursor: "pointer",
-              }}>
-              Cut
-            </button> */}
-            <p style={{ color: "#fff" }}>
-            {hasSlicedZ
-          ? `Slicing at Z = ${sliceZ.toFixed(2)}, Found ${slicePoints.length} points`
-          : ``}
-            </p>
-            {hasSlicedZ ?? slicePoints.length > 0 ? (
-              <Plot
-                data={[
-                  {
-                    type: "scatter",
-                    mode: "markers",
-                    x: slicePoints.map((pt) => pt.x),
-                    y: slicePoints.map((pt) => pt.y),
-                    marker: {
-                      size: 6,
-                      color: slicePoints.map((pt) => pt.color),
-                    },
-                    text: slicePoints.map((pt) => pt.cluster),
-                  },
-                ]}
-                layout={{
-                  title: `Points on Plane Z = ${sliceZ.toFixed(2)}`,
-                  xaxis: { title: "X" },
-                  yaxis: { title: "Y" },
-                  paper_bgcolor: "#222",
-                  plot_bgcolor: "#111",
-                  font: { color: "#fff" },
-                }}
-                style={{ width: "100%", height: "400px" }}
-                config={{ responsive: true, displaylogo: false }}
-              />
-            ) : (
-              <p style={{ color: "#fff" }}>{hasSlicedZ ? `No points found on this plane.` : ``}</p>
-            )}
-          </div>
-        </div>
-      )}
-
-      {modalOpenX && (
-        <div style={modalStyle}>
-          <div style={modalContentStyle}>
-            <button
-              style={closeButtonStyle}
-              onClick={() => setModalOpenX(false)}>
-              Close
-            </button>
-            <h4 style={{ color: "#fff" }}>Slice Options</h4>
-            <div style={{ marginBottom: "10px", color: "#fff" }}>
-            <label
-            style={{ display: "block", marginBottom: "10px", color: "#fff" }}>
-            X-axis Cutting Plane: {currentX.toFixed(2)}
-            <input
-              type="range"
-              min={xRange[0]}
-              max={xRange[1]}
-              step={(xRange[1] - xRange[0]) / 100}
-              value={currentX}
-              onChange={(e) =>
-              {
-                const newX = parseFloat(e.target.value);
-                console.log("e :: ", newX);
-                setCurrentX(newX);
-                setSliceX(newX);
-                // setHasSliced(false);
-                handleSliceX(sliceX);
-                setHasSlicedX(true);
-              }
-              }
-              style={{ width: "100%", marginTop: "10px" }}
-            />
-            <div style={{ textAlign: "center", margin: "0 0 10px", fontWeight: "bold" }}>
-          OR
-        </div>
-          </label>
-              <label>
-                Enter X coordinate:{" "}
-                <input
-                  type="number"
-                  value={sliceX}
-                  onChange={(e) => {
-                    const val = parseFloat(e.target.value);
-                    setSliceX(isNaN(val) ? currentX : val);
-                    setCurrentX(isNaN(val) ? sliceX : val);
-                    // setHasSliced(false);
-                    handleSliceX(sliceX);
-                    
-                setHasSlicedX(true);
-                  }}
-                  style={{ marginLeft: "10px", padding: "5px" }}
-                />
-              </label>
-            </div>
-            {/* <button
-              onClick={() => {
-                handleSliceX(sliceX);
-                setHasSlicedX(true);
-                setHasSlicedZ(false);
-                setHasSlicedY(false);
-              }}
-              style={{
-                marginTop: "10px",
-                marginBottom: "10px",
-                padding: "8px 12px",
-                cursor: "pointer",
-              }}>
-              Cut
-            </button> */}
-            <p style={{ color: "#fff" }}>
-            {hasSlicedX
-          ? `Slicing at X = ${sliceX.toFixed(2)}, Found ${slicePoints.length} points`
-          : `Press 'Cut' to see Cross-Section of the plane.`}
-            </p>
-            {hasSlicedX ?? slicePoints.length > 0 ? (
-              <Plot
-                data={[
-                  {
-                    type: "scatter",
-                    mode: "markers",
-                    x: slicePoints.map((pt) => pt.y),
-                    y: slicePoints.map((pt) => pt.z),
-                    marker: {
-                      size: 6,
-                      color: slicePoints.map((pt) => pt.color),
-                    },
-                    text: slicePoints.map((pt) => pt.cluster),
-                  },
-                ]}
-                layout={{
-                  title: `Points on Plane X = ${sliceX.toFixed(2)}`,
-                  xaxis: { title: "Y" },
-                  yaxis: { title: "Z" },
-                  paper_bgcolor: "#222",
-                  plot_bgcolor: "#111",
-                  font: { color: "#fff" },
-                }}
-                style={{ width: "100%", height: "400px" }}
-                config={{ responsive: true, displaylogo: false }}
-              />
-            ) : (
-              <p style={{ color: "#fff" }}>{hasSlicedX ? `No points found on this plane.` : ``}</p>
-            )}
-          </div>
-        </div>
-      )}
-
-      {modalOpenY && (
-        <div style={modalStyle}>
-          <div style={modalContentStyle}>
-            <button
-              style={closeButtonStyle}
-              onClick={() => setModalOpenY(false)}>
-              Close
-            </button>
-            <h4 style={{ color: "#fff" }}>Slice Options</h4>
-            <div style={{ marginBottom: "10px", color: "#fff" }}>
-            <label
-            style={{ display: "block", marginBottom: "10px", color: "#fff" }}>
-            Y-axis Cutting Plane: {currentY.toFixed(2)}
-            <input
-              type="range"
-              min={yRange[0]}
-              max={yRange[1]}
-              step={(yRange[1] - yRange[0]) / 100}
-              value={currentY}
-              onChange={(e) =>
-              {
-                const newY = parseFloat(e.target.value);
-                console.log("e :: ", newY);
-                setCurrentY(newY);
-                setSliceY(newY);
-                // setHasSliced(false);
-                handleSliceY(sliceY);
-                setHasSlicedY(true);
-              }
-              }
-              style={{ width: "100%", marginTop: "10px" }}
-            />
-            <div style={{ textAlign: "center", margin: "0 0 10px", fontWeight: "bold" }}>
-          OR
-        </div>
-          </label>
-              <label>
-                Enter Y coordinate:{" "}
-                <input
-                  type="number"
-                  value={sliceY}
-                  onChange={(e) => {
-                    const val = parseFloat(e.target.value);
-                    setSliceY(isNaN(val) ? currentY : val);
-                    setCurrentY(isNaN(val) ? sliceY : val);
-                    // setHasSliced(false);
-                    handleSliceY(sliceY);
-                    setHasSlicedY(true);
-                  }}
-                  style={{ marginLeft: "10px", padding: "5px" }}
-                />
-              </label>
-            </div>
-            {/* <button
-              onClick={() => {
-                handleSliceY(sliceY);
-                setHasSlicedY(true);
-                setHasSlicedX(false);
-                setHasSlicedZ(false);
-              }}
-              style={{
-                marginTop: "10px",
-                marginBottom: "10px",
-                padding: "8px 12px",
-                cursor: "pointer",
-              }}>
-              Cut
-            </button> */}
-            <p style={{ color: "#fff" }}>
-            {hasSlicedY
-          ? `Slicing at Y = ${sliceY.toFixed(2)}, Found ${slicePoints.length} points`
-          : `Press 'Cut' to see Cross-Section of the plane.`}
-            </p>
-            {hasSlicedY ?? slicePoints.length > 0 ? (
-              <Plot
-                data={[
-                  {
-                    type: "scatter",
-                    mode: "markers",
-                    x: slicePoints.map((pt) => pt.x),
-                    y: slicePoints.map((pt) => pt.z),
-                    marker: {
-                      size: 6,
-                      color: slicePoints.map((pt) => pt.color),
-                    },
-                    text: slicePoints.map((pt) => pt.cluster),
-                  },
-                ]}
-                layout={{
-                  title: `Points on Plane Y = ${sliceY.toFixed(2)}`,
-                  xaxis: { title: "X" },
-                  yaxis: { title: "Z" },
-                  paper_bgcolor: "#222",
-                  plot_bgcolor: "#111",
-                  font: { color: "#fff" },
-                }}
-                style={{ width: "100%", height: "400px" }}
-                config={{ responsive: true, displaylogo: false }}
-              />
-            ) : (
-              <p style={{ color: "#fff" }}>{hasSlicedY ? `No points found on this plane.` : ``}</p>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Detailed View Modal for a selected hole */}
-      {detailModalOpen && selectedHole && (
-        <div style={modalStyle}>
-          <div style={{ ...modalContentStyle, width: "90%", height: "90%" }}>
-            <button
-              style={closeButtonStyle}
-              onClick={() => setDetailModalOpen(false)}>
-              Close
-            </button>
-            <h3 style={{ color: "#fff" }}>
-              Detailed View: {selectedHole.name}
-            </h3>
-            <Plot
-              data={[
-                {
-                  type: "scatter3d",
-                  mode: "markers",
-                  x: selectedHole.originalPoints.map((p) => p[0]),
-                  y: selectedHole.originalPoints.map((p) => p[1]),
-                  z: selectedHole.originalPoints.map((p) => p[2]),
-                  marker: {
-                    size: 3,
-                    // color: selectedHole.color,
-                    color: selectedHole.originalPoints.map((p) => p[3]),
-                    // opacity: 0.8,
-                    colorscale: "Viridis", // Try also: "Jet", "Hot", "Portland", etc.
-                    colorbar: {
-                      title: "Grade",
-                      thickness: 10,
-                      len: 0.5,
-                    },
-                    cmin: Math.min(...selectedHole.originalPoints.map((p) => p[3])),
-                    cmax: Math.max(...selectedHole.originalPoints.map((p) => p[3])),
-                    opacity: 0.8,
-                  },
-                  name: "Points",
-                },
-                ...(selectedHole.points &&
-                selectedHole.points.length > 0 &&
-                selectedHole.faces &&
-                selectedHole.faces.length > 0
-                  ? [
-                      {
-                        type: "mesh3d",
-                        x: selectedHole.points.map((p) => p[0]),
-                        y: selectedHole.points.map((p) => p[1]),
-                        z: selectedHole.points.map((p) => p[2]),
-                        i: selectedHole.faces.map((f) => f[0]),
-                        j: selectedHole.faces.map((f) => f[1]),
-                        k: selectedHole.faces.map((f) => f[2]),
-                        color: selectedHole.color,
-                        opacity: 0.5,
-                        name: "Convex Hull",
-                        flatshading: true,
+        {/* Slice Modal */}
+        {modalAxis && (
+          <div style={modalStyle}>
+            <div style={modalContentStyle}>
+              <button
+                style={closeButtonStyle}
+                onClick={() => setModalAxis(null)}>
+                Close
+              </button>
+              <h4 style={{ color: "#fff" }}>
+                Slice Options ({modalAxis}-axis)
+              </h4>
+              <div style={{ color: "#fff", marginBottom: 10 }}>
+                <label style={{ display: "block" }}>
+                  {modalAxis}-value:{" "}
+                  {modalAxis === "X"
+                    ? currentX
+                    : modalAxis === "Y"
+                    ? currentY
+                    : currentZ}
+                  <input
+                    type="range"
+                    min={
+                      modalAxis === "X"
+                        ? xRange[0]
+                        : modalAxis === "Y"
+                        ? yRange[0]
+                        : zRange[0]
+                    }
+                    max={
+                      modalAxis === "X"
+                        ? xRange[1]
+                        : modalAxis === "Y"
+                        ? yRange[1]
+                        : zRange[1]
+                    }
+                    step={
+                      (modalAxis === "X"
+                        ? xRange[1] - xRange[0]
+                        : modalAxis === "Y"
+                        ? yRange[1] - yRange[0]
+                        : zRange[1] - zRange[0]) / 100
+                    }
+                    value={
+                      modalAxis === "X"
+                        ? currentX
+                        : modalAxis === "Y"
+                        ? currentY
+                        : currentZ
+                    }
+                    onChange={(e) => {
+                      const v = parseFloat(e.target.value);
+                      if (modalAxis === "X") setCurrentX(v);
+                      if (modalAxis === "Y") setCurrentY(v);
+                      if (modalAxis === "Z") setCurrentZ(v);
+                      slice(modalAxis, v);
+                    }}
+                    style={{ width: "100%", marginTop: 10 }}
+                  />
+                </label>
+                <label style={{ display: "block" }}>
+                  Enter {modalAxis}:
+                  <input
+                    type="number"
+                    value={
+                      modalAxis === "X"
+                        ? currentX
+                        : modalAxis === "Y"
+                        ? currentY
+                        : currentZ
+                    }
+                    onChange={(e) => {
+                      const v = parseFloat(e.target.value);
+                      if (isNaN(v)) return;
+                      if (modalAxis === "X") setCurrentX(v);
+                      if (modalAxis === "Y") setCurrentY(v);
+                      if (modalAxis === "Z") setCurrentZ(v);
+                      slice(modalAxis, v);
+                    }}
+                    style={{ marginLeft: 10, padding: 5 }}
+                  />
+                </label>
+              </div>
+              {slicePoints.length > 0 ? (
+                <Plot
+                  data={[
+                    {
+                      type: "scatter",
+                      mode: "markers",
+                      x: slicePoints.map((p) => p.x),
+                      y: slicePoints.map((p) => p.y),
+                      marker: {
+                        size: 6,
+                        color: slicePoints.map((p) => p.color),
                       },
-                    ]
-                  : []),
-              ]}
-              layout={{
-                title: `Hole ${selectedHole.name} Detailed View`,
-                margin: { l: 0, r: 0, b: 0, t: 30 },
-                scene: {
-                  aspectmode: "manual",
-                  aspectratio: { x: 1, y: 1, z: 1 },
-                  xaxis: {
-                    range: getDetailRanges(selectedHole.originalPoints).x,
-                  },
-                  yaxis: {
-                    range: getDetailRanges(selectedHole.originalPoints).y,
-                  },
-                  zaxis: {
-                    range: getDetailRanges(selectedHole.originalPoints).z,
-                  },
-                  bgcolor: "#111",
-                },
-                paper_bgcolor: "#222",
-                font: { color: "#fff" },
-                uirevision: "fixed",
-                autosize: true,
-              }}
-              style={{ width: "100%", height: "100%" }}
-              config={{ responsive: true, displaylogo: false }}
-            />
+                      text: slicePoints.map((p) => p.cluster),
+                    },
+                  ]}
+                  layout={{
+                    title: `Points on ${modalAxis}=...`,
+                    paper_bgcolor: "#222",
+                    plot_bgcolor: "#111",
+                    font: { color: "#fff" },
+                  }}
+                  style={{ width: "100%", height: 400 }}
+                  config={{ displaylogo: false, responsive: true }}
+                />
+              ) : (
+                <p style={{ color: "#fff" }}>No points found on this plane.</p>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        )}
+
+        {/* Detail Modal */}
+        {detailModal && selectedHole && (
+          <div style={modalStyle}>
+            <div style={{ ...modalContentStyle, width: "90%", height: "90%" }}>
+              <button
+                style={closeButtonStyle}
+                onClick={() => setDetailModal(false)}>
+                Close
+              </button>
+              <h3 style={{ color: "#fff" }}>
+                Detailed View: {selectedHole.name}
+              </h3>
+              <Plot
+                data={[
+                  {
+                    type: "scatter3d",
+                    mode: "markers",
+                    x: selectedHole.original.map((p) => p[0]),
+                    y: selectedHole.original.map((p) => p[1]),
+                    z: selectedHole.original.map((p) => p[2]),
+                    marker: {
+                      size: 3,
+                      color: selectedHole.original.map((p) => p[3]),
+                      colorscale: "Viridis",
+                      colorbar: { title: "Grade" },
+                      cmin: Math.min(...selectedHole.original.map((p) => p[3])),
+                      cmax: Math.max(...selectedHole.original.map((p) => p[3])),
+                      opacity: 0.8,
+                    },
+                    name: "Points",
+                  },
+                  ...(selectedHole.points.length
+                    ? [
+                        {
+                          type: "mesh3d",
+                          x: selectedHole.points.map((p) => p[0]),
+                          y: selectedHole.points.map((p) => p[1]),
+                          z: selectedHole.points.map((p) => p[2]),
+                          i: selectedHole.faces.map((f) => f[0]),
+                          j: selectedHole.faces.map((f) => f[1]),
+                          k: selectedHole.faces.map((f) => f[2]),
+                          color: selectedHole.color,
+                          opacity: 0.5,
+                          name: "Hull",
+                          flatshading: true,
+                        },
+                      ]
+                    : []),
+                ]}
+                layout={{
+                  title: `Hole ${selectedHole.name}`,
+                  scene: {
+                    bgcolor: "#111",
+                    aspectmode: "manual",
+                    aspectratio: { x: 1, y: 1, z: 1 },
+                  },
+                  paper_bgcolor: "#222",
+                  font: { color: "#fff" },
+                }}
+                style={{ width: "100%", height: "100%" }}
+                config={{ responsive: true, displaylogo: false }}
+              />
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 };
 
-// ----- Modal Style Constants -----
 const modalStyle = {
   position: "fixed",
   top: 0,
@@ -966,21 +512,19 @@ const modalStyle = {
   justifyContent: "center",
   zIndex: 1000,
 };
-
 const modalContentStyle = {
   backgroundColor: "#222",
-  padding: "20px",
-  borderRadius: "8px",
+  padding: 20,
+  borderRadius: 8,
   width: "80%",
-  maxWidth: "600px",
+  maxWidth: 600,
   overflowY: "auto",
   position: "relative",
 };
-
 const closeButtonStyle = {
   position: "absolute",
-  top: "20px",
-  right: "10px",
+  top: 20,
+  right: 10,
   backgroundColor: "#555",
   color: "#fff",
   border: "none",
