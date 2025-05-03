@@ -51,14 +51,8 @@ const ThreeDVis = () => {
   const { csvTrainingFile, csvTestFile, isTestMode } = useSelector(
     (state) => state.estimationData
   );
-  useEffect(() => {
-    console.log(csvTestFile,isTestMode, "CSV Test File in ThreeDVis");
-  }, [csvTestFile,isTestMode]);
   const dispatch = useDispatch();
   const activeFile = isTestMode ? csvTestFile : csvTrainingFile;
-  useEffect(()=>{
-    console.log(activeFile, "Active File in ThreeDVis")
-  },[activeFile])
 
   const [hullData, setHullData] = useState([]);
   const [globalHull, setGlobalHull] = useState(null);
@@ -69,14 +63,15 @@ const ThreeDVis = () => {
   const [currentY, setCurrentY] = useState(0);
   const [currentZ, setCurrentZ] = useState(0);
 
+  // Stats states
+  const [summaryStats, setSummaryStats] = useState(null);
+  const [errorStats, setErrorStats] = useState(null);
+
   // Slice modal state
   const [slicePoints, setSlicePoints] = useState([]);
   const [modalAxis, setModalAxis] = useState(null);
-
   const [detailModal, setDetailModal] = useState(false);
   const [selectedHole, setSelectedHole] = useState(null);
-
-  // Camera
   const [camera, setCamera] = useState({ eye: { x: 1.5, y: 1.5, z: 1.5 } });
 
   // Read CSV on file or mode change
@@ -84,6 +79,9 @@ const ThreeDVis = () => {
     if (!activeFile) return;
     setHullData([]);
     setGlobalHull(null);
+    setSummaryStats(null);
+    setErrorStats(null);
+
     const reader = new FileReader();
     reader.onload = ({ target }) => {
       const lines = target.result.split("\n").filter((l) => l.trim());
@@ -95,13 +93,14 @@ const ThreeDVis = () => {
         z: headers.indexOf("Z"),
         grade: headers.indexOf("GRADE"),
       };
+      const predIdx = headers.indexOf("Predicted_GRADE"); // Check for prediction column
+
+      // Check if required columns exist
       if (Object.values(idx).some((i) => i < 0)) return;
 
       const clusters = {};
-      // print header info
-      console.log("Header info:", headers);
-      // print first 5 lines of data
-      console.log("First 5 lines of data:", lines.slice(0, 5));
+      const allPts = [];
+      const holeErrors = {};
 
       lines.slice(1).forEach((row) => {
         const cols = row.split(",").map((c) => c.trim());
@@ -109,31 +108,78 @@ const ThreeDVis = () => {
         const x = parseFloat(cols[idx.x]);
         const y = parseFloat(cols[idx.y]);
         const z = parseFloat(cols[idx.z]);
-        const g = parseFloat(cols[idx.grade]);
-        if ([x, y, z].some((n) => isNaN(n))) return;
+
+        // Use Predicted_GRADE if it exists, otherwise use GRADE
+        const gradeIdx = predIdx >= 0 ? predIdx : idx.grade;
+        const g = parseFloat(cols[gradeIdx]);
+
+        if ([x, y, z, g].some((n) => isNaN(n))) return;
         clusters[hole] = clusters[hole] || [];
         clusters[hole].push([x, y, z, g]);
+        allPts.push({ X: x, Y: y, Z: z, GRADE: g });
+
+        // Collect prediction data only in test mode
+        if (isTestMode && predIdx >= 0 && predIdx !== idx.grade) {
+          const actual = parseFloat(cols[idx.grade]);
+          const pred = parseFloat(cols[predIdx]);
+          if (!isNaN(actual) && !isNaN(pred)) {
+            holeErrors[hole] = holeErrors[hole] || [];
+            holeErrors[hole].push({ actual, pred });
+          }
+        }
       });
 
-      const allPts = Object.values(clusters).flat();
-      // compute ranges
-      const xs = allPts.map((p) => p[0]);
-      const ys = allPts.map((p) => p[1]);
-      const zs = allPts.map((p) => p[2]);
-      const xr = [Math.min(...xs) - 1, Math.max(...xs) + 1];
-      const yr = [Math.min(...ys) - 1, Math.max(...ys) + 1];
-      const zr = [Math.min(...zs) - 1, Math.max(...zs) + 1];
-      setXRange(xr);
-      setYRange(yr);
-      setZRange(zr);
-      const midX = (xr[0] + xr[1]) / 2;
-      const midY = (yr[0] + yr[1]) / 2;
-      const midZ = (zr[0] + zr[1]) / 2;
-      setCurrentX(midX);
-      setCurrentY(midY);
-      setCurrentZ(midZ);
+      // Compute statistics for numeric columns
+      const numericCols = ["X", "Y", "Z", "GRADE"];
+      const stats = {};
+      numericCols.forEach((col) => {
+        const vals = allPts.map((d) => d[col]).sort((a, b) => a - b);
+        const n = vals.length;
+        const mean = vals.reduce((sum, v) => sum + v, 0) / n;
+        const median =
+          n % 2 === 1 ? vals[(n - 1) / 2] : (vals[n / 2 - 1] + vals[n / 2]) / 2;
+        const freq = {};
+        let maxCount = 0;
+        let mode = vals[0];
+        vals.forEach((v) => {
+          freq[v] = (freq[v] || 0) + 1;
+          if (freq[v] > maxCount) {
+            maxCount = freq[v];
+            mode = v;
+          }
+        });
+        const variance = vals.reduce((sum, v) => sum + (v - mean) ** 2, 0) / n;
+        stats[col] = { mean, median, mode, variance };
+      });
+      setSummaryStats(stats);
 
-      // process clusters
+      // Compute error metrics per hole only in test mode if predictions exist
+      if (isTestMode && predIdx >= 0 && predIdx !== idx.grade) {
+        const errs = {};
+        Object.entries(holeErrors).forEach(([hole, arr]) => {
+          const n = arr.length;
+          const mse =
+            arr.reduce((sum, d) => sum + (d.pred - d.actual) ** 2, 0) / n;
+          const rmse = Math.sqrt(mse);
+          errs[hole] = { mse, rmse };
+        });
+        setErrorStats(errs);
+      } else {
+        setErrorStats(null); // Ensure no error stats in training mode
+      }
+
+      // Compute ranges for 3D
+      const xs = allPts.map((d) => d.X);
+      const ys = allPts.map((d) => d.Y);
+      const zs = allPts.map((d) => d.Z);
+      setXRange([Math.min(...xs) - 1, Math.max(...xs) + 1]);
+      setYRange([Math.min(...ys) - 1, Math.max(...ys) + 1]);
+      setZRange([Math.min(...zs) - 1, Math.max(...zs) + 1]);
+      setCurrentX((xRange[0] + xRange[1]) / 2);
+      setCurrentY((yRange[0] + yRange[1]) / 2);
+      setCurrentZ((zRange[0] + zRange[1]) / 2);
+
+      // Process clusters
       const processed = Object.keys(clusters).map((key, i) => {
         const pts = clusters[key];
         const hull = processCluster(pts);
@@ -146,15 +192,15 @@ const ThreeDVis = () => {
       });
       setHullData(processed);
       setGlobalHull({
-        ...processCluster(allPts),
+        ...processCluster(Object.values(clusters).flat()),
         color: isTestMode ? "#AAA" : "#ffcf70",
         opacity: isTestMode ? 0.3 : 0.5,
       });
     };
     reader.readAsText(activeFile);
-  }, [activeFile, isTestMode, csvTestFile]);
+  }, [activeFile, isTestMode]);
 
-  // Slice handlers
+  // Slice handler
   const slice = (axis, val) => {
     const pts = [];
     hullData.forEach(({ original, name, color }) => {
@@ -163,32 +209,29 @@ const ThreeDVis = () => {
           (axis === "X" && Math.abs(p[0] - val) < 1) ||
           (axis === "Y" && Math.abs(p[1] - val) < 1) ||
           (axis === "Z" && Math.abs(p[2] - val) < 1)
-        ) {
+        )
           pts.push({
             x: axis === "X" ? p[1] : p[0],
             y: axis === "Z" ? p[2] : p[axis === "Y" ? 2 : 1],
             cluster: name,
             color,
           });
-        }
       });
     });
     setSlicePoints(pts);
   };
 
-  // Build traces
-  const traces = useMemo(() => {
+  // 3D traces
+  const traces3D = useMemo(() => {
     const meshTrace = (h, showBelow) => {
       if (!h.points?.length) return null;
       const faces = showBelow
-        ? h.faces.filter(([i, j, k]) => {
-            const ps = h.points;
-            return (
-              ps[i][2] <= currentZ &&
-              ps[j][2] <= currentZ &&
-              ps[k][2] <= currentZ
-            );
-          })
+        ? h.faces.filter(
+            ([i, j, k]) =>
+              h.points[i][2] <= currentZ &&
+              h.points[j][2] <= currentZ &&
+              h.points[k][2] <= currentZ
+          )
         : h.faces;
       return {
         type: "mesh3d",
@@ -218,6 +261,21 @@ const ThreeDVis = () => {
     }));
     return [...mesh, global, ...scat].filter(Boolean);
   }, [hullData, globalHull, currentZ]);
+
+  // 2D Grade vs Z traces
+  const traces2D = useMemo(
+    () =>
+      hullData.map((h) => ({
+        type: "scatter",
+        mode: "lines+markers",
+        x: h.original.map((p) => p[2]),
+        y: h.original.map((p) => p[3]),
+        name: h.name,
+        marker: { color: h.color },
+        line: { dash: "solid" },
+      })),
+    [hullData]
+  );
 
   const plotKey = activeFile ? `${activeFile.name}-${isTestMode}` : "empty";
 
@@ -252,11 +310,13 @@ const ThreeDVis = () => {
         </ul>
       </div>
 
-      {/* Main Plot */}
+      {/* Main Content */}
       <div style={{ flex: 1, padding: 10, backgroundColor: "#000" }}>
         <h3 style={{ color: "#fff" }}>
           {isTestMode ? "Test Visualization" : "Training Visualization"}
         </h3>
+
+        {/* Controls */}
         <div style={{ display: "flex", gap: 10, marginBottom: 20 }}>
           <button
             onClick={() => dispatch({ type: "SET_TEST_MODE", payload: true })}
@@ -275,9 +335,11 @@ const ThreeDVis = () => {
             </button>
           ))}
         </div>
+
+        {/* 3D Plot */}
         <Plot
           key={plotKey}
-          data={traces}
+          data={traces3D}
           layout={{
             title: `3D Clusters (${isTestMode ? "Test" : "Training"})`,
             margin: { l: 0, r: 0, b: 0, t: 30 },
@@ -315,6 +377,100 @@ const ThreeDVis = () => {
           }
           useResizeHandler
         />
+
+        {/* 2D Grade vs Z Plot */}
+        <div style={{ marginBottom: 20 }}>
+          <h4 style={{ color: "#fff" }}>Grade vs Z Plot</h4>
+          <Plot
+            data={traces2D}
+            layout={{
+              title: "Grade vs Z by Hole",
+              xaxis: { title: "Z" },
+              yaxis: { title: "Grade" },
+              paper_bgcolor: "#222",
+              plot_bgcolor: "#111",
+              font: { color: "#fff" },
+            }}
+            config={{ responsive: true, displaylogo: false }}
+            style={{ width: "100%", height: "400px" }}
+          />
+        </div>
+
+        {/* Statistical Summary Table */}
+        {summaryStats && (
+          <div style={{ marginBottom: 20, color: "#fff" }}>
+            <h4>Statistical Summary</h4>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead>
+                <tr>
+                  <th style={{ border: "1px solid #555", padding: 8 }}>
+                    Column
+                  </th>
+                  <th style={{ border: "1px solid #555", padding: 8 }}>Mean</th>
+                  <th style={{ border: "1px solid #555", padding: 8 }}>
+                    Median
+                  </th>
+                  <th style={{ border: "1px solid #555", padding: 8 }}>Mode</th>
+                  <th style={{ border: "1px solid #555", padding: 8 }}>
+                    Variance
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(summaryStats).map(([col, s]) => (
+                  <tr key={col}>
+                    <td style={{ border: "1px solid #555", padding: 8 }}>
+                      {col}
+                    </td>
+                    <td style={{ border: "1px solid #555", padding: 8 }}>
+                      {s.mean.toFixed(2)}
+                    </td>
+                    <td style={{ border: "1px solid #555", padding: 8 }}>
+                      {s.median.toFixed(2)}
+                    </td>
+                    <td style={{ border: "1px solid #555", padding: 8 }}>
+                      {s.mode.toFixed(2)}
+                    </td>
+                    <td style={{ border: "1px solid #555", padding: 8 }}>
+                      {s.variance.toFixed(2)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Error Metrics Table */}
+        {errorStats && (
+          <div style={{ marginBottom: 20, color: "#fff" }}>
+            <h4>Error Metrics (per Hole)</h4>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead>
+                <tr>
+                  <th style={{ border: "1px solid #555", padding: 8 }}>Hole</th>
+                  <th style={{ border: "1px solid #555", padding: 8 }}>MSE</th>
+                  <th style={{ border: "1px solid #555", padding: 8 }}>RMSE</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(errorStats).map(([hole, e]) => (
+                  <tr key={hole}>
+                    <td style={{ border: "1px solid #555", padding: 8 }}>
+                      {hole}
+                    </td>
+                    <td style={{ border: "1px solid #555", padding: 8 }}>
+                      {e.mse.toFixed(4)}
+                    </td>
+                    <td style={{ border: "1px solid #555", padding: 8 }}>
+                      {e.rmse.toFixed(4)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         {/* Slice Modal */}
         {modalAxis && (
