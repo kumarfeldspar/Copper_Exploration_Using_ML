@@ -36,9 +36,9 @@ const initialState = {
   gbmreg_learning_rate: 0.2,
   gbmreg_criterion: "friedman_mse",
   // Random Forest Specific Parameters
-  rf_n_estimators: 200,
+  rf_n_estimators: 150,
   rf_criterion: "squared_error",
-  rf_max_depth: 25,
+  rf_max_depth: 20,
   rf_max_features: "sqrt",
   rf_bootstrap: true,
   rf_min_samples_leaf: 1,

@@ -80,7 +80,7 @@ const TrainingForm = () => {
     },
     RandomForest: {
       low: {
-        rf_n_estimators: 150,
+        rf_n_estimators: 50,
         rf_criterion: "squared_error",
         rf_max_depth: 10,
         rf_max_features: "sqrt",
@@ -89,7 +89,7 @@ const TrainingForm = () => {
         rf_min_samples_split: 4,
       },
       medium: {
-        rf_n_estimators: 200,
+        rf_n_estimators: 100,
         rf_criterion: "squared_error",
         rf_max_depth: 15,
         rf_max_features: "sqrt",
@@ -98,7 +98,7 @@ const TrainingForm = () => {
         rf_min_samples_split: 2,
       },
       high: {
-        rf_n_estimators: 250,
+        rf_n_estimators: 150,
         rf_criterion: "friedman_mse",
         rf_max_depth: 20,
         rf_max_features: "sqrt",
