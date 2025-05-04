@@ -158,10 +158,19 @@ const ThreeDVis = () => {
         const errs = {};
         Object.entries(holeErrors).forEach(([hole, arr]) => {
           const n = arr.length;
-          const mse =
-            arr.reduce((sum, d) => sum + (d.pred - d.actual) ** 2, 0) / n;
+          const { sumAbsError, sumSqError } = arr.reduce(
+            (acc, d) => {
+              const error = d.pred - d.actual;
+              acc.sumAbsError += Math.abs(error);
+              acc.sumSqError += error ** 2;
+              return acc;
+            },
+            { sumAbsError: 0, sumSqError: 0 }
+          );
+          const mae = sumAbsError / n;
+          const mse = sumSqError / n;
           const rmse = Math.sqrt(mse);
-          errs[hole] = { mse, rmse };
+          errs[hole] = { mae, rmse };
         });
         setErrorStats(errs);
       } else {
@@ -172,12 +181,15 @@ const ThreeDVis = () => {
       const xs = allPts.map((d) => d.X);
       const ys = allPts.map((d) => d.Y);
       const zs = allPts.map((d) => d.Z);
-      setXRange([Math.min(...xs) - 1, Math.max(...xs) + 1]);
-      setYRange([Math.min(...ys) - 1, Math.max(...ys) + 1]);
-      setZRange([Math.min(...zs) - 1, Math.max(...zs) + 1]);
-      setCurrentX((xRange[0] + xRange[1]) / 2);
-      setCurrentY((yRange[0] + yRange[1]) / 2);
-      setCurrentZ((zRange[0] + zRange[1]) / 2);
+      const newXRange = [Math.min(...xs) - 1, Math.max(...xs) + 1];
+      const newYRange = [Math.min(...ys) - 1, Math.max(...ys) + 1];
+      const newZRange = [Math.min(...zs) - 1, Math.max(...zs) + 1];
+      setXRange(newXRange);
+      setYRange(newYRange);
+      setZRange(newZRange);
+      setCurrentX((newXRange[0] + newXRange[1]) / 2);
+      setCurrentY((newYRange[0] + newYRange[1]) / 2);
+      setCurrentZ((newZRange[0] + newZRange[1]) / 2);
 
       // Process clusters
       const processed = Object.keys(clusters).map((key, i) => {
@@ -449,7 +461,7 @@ const ThreeDVis = () => {
               <thead>
                 <tr>
                   <th style={{ border: "1px solid #555", padding: 8 }}>Hole</th>
-                  <th style={{ border: "1px solid #555", padding: 8 }}>MSE</th>
+                  <th style={{ border: "1px solid #555", padding: 8 }}>MAE</th>
                   <th style={{ border: "1px solid #555", padding: 8 }}>RMSE</th>
                 </tr>
               </thead>
@@ -460,7 +472,7 @@ const ThreeDVis = () => {
                       {hole}
                     </td>
                     <td style={{ border: "1px solid #555", padding: 8 }}>
-                      {e.mse.toFixed(4)}
+                      {e.mae.toFixed(4)}
                     </td>
                     <td style={{ border: "1px solid #555", padding: 8 }}>
                       {e.rmse.toFixed(4)}
