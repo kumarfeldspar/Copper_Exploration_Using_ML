@@ -89,7 +89,7 @@ const TrainingForm = () => {
         rf_min_samples_split: 4,
       },
       medium: {
-        rf_n_estimators: 60,
+        rf_n_estimators: 55,
         rf_criterion: "squared_error",
         rf_max_depth: 11,
         rf_max_features: "sqrt",
@@ -98,7 +98,7 @@ const TrainingForm = () => {
         rf_min_samples_split: 2,
       },
       high: {
-        rf_n_estimators: 75,
+        rf_n_estimators: 65,
         rf_criterion: "friedman_mse",
         rf_max_depth: 12,
         rf_max_features: "sqrt",
