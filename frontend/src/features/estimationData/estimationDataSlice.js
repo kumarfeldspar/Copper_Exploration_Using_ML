@@ -31,14 +31,14 @@ const initialState = {
   gbm_model_criterion: "friedman_mse",
   // GBMREG Parameters
   gbmreg_n_estimators: 200,
-  gbmreg_max_depth: 25,
+  gbmreg_max_depth: 20,
   gbmreg_loss: "absolute_error",
   gbmreg_learning_rate: 0.2,
   gbmreg_criterion: "friedman_mse",
   // Random Forest Specific Parameters
-  rf_n_estimators: 150,
+  rf_n_estimators: 75,
   rf_criterion: "squared_error",
-  rf_max_depth: 20,
+  rf_max_depth: 12,
   rf_max_features: "sqrt",
   rf_bootstrap: true,
   rf_min_samples_leaf: 1,
@@ -72,9 +72,9 @@ const estimationDataSlice = createSlice({
         state.isTesting = true;
       })
       .addCase(testData.fulfilled, (state, { payload }) => {
-        console.log(state,payload,"State and Payload in TestData Fulfilled")
+        console.log(state, payload, "State and Payload in TestData Fulfilled");
         state.isTesting = false;
-        state.csvFile= payload.csvFile; // Store the CSV file
+        state.csvFile = payload.csvFile; // Store the CSV file
         state.csvTestFile = payload.csvFile; // Store the URL
         state.extractedFiles = payload.extractedFiles; // Store extracted files
         // Find and set testPlot if a .png file exists in extractedFiles
