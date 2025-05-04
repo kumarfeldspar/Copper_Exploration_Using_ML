@@ -9,6 +9,7 @@ import FormRow from "./FormRow";
 import MultiSelectDropdown from "./multiselectDropdown";
 import { toast } from "react-toastify";
 import FormRowSelect from "./FormRowSelect";
+import "./TrainingForm.css";
 
 const TrainingForm = () => {
   const dispatch = useDispatch();
@@ -47,7 +48,7 @@ const TrainingForm = () => {
 
   const [csvData, setCSVData] = useState("");
   const [headersList, setHeadersList] = useState([]);
-  const [inputMethod, setInputMethod] = useState("slider"); // Default set to "slider"
+  const [inputMethod, setInputMethod] = useState("slider");
   const [sliderPreset, setSliderPreset] = useState("medium");
 
   const modelList = ["GBMREG", "RandomForest"];
@@ -56,21 +57,21 @@ const TrainingForm = () => {
   const presetValues = {
     GBMREG: {
       low: {
-        gbmreg_n_estimators: 100,
-        gbmreg_max_depth: 10,
+        gbmreg_n_estimators: 150,
+        gbmreg_max_depth: 15,
         gbmreg_loss: "squared_error",
-        gbmreg_learning_rate: 0.3,
+        gbmreg_learning_rate: 0.25,
         gbmreg_criterion: "friedman_mse",
       },
       medium: {
-        gbmreg_n_estimators: 250,
-        gbmreg_max_depth: 15,
+        gbmreg_n_estimators: 200,
+        gbmreg_max_depth: 25,
         gbmreg_loss: "squared_error",
         gbmreg_learning_rate: 0.2,
         gbmreg_criterion: "friedman_mse",
       },
       high: {
-        gbmreg_n_estimators: 400,
+        gbmreg_n_estimators: 250,
         gbmreg_max_depth: 25,
         gbmreg_loss: "squared_error",
         gbmreg_learning_rate: 0.15,
@@ -79,7 +80,7 @@ const TrainingForm = () => {
     },
     RandomForest: {
       low: {
-        rf_n_estimators: 100,
+        rf_n_estimators: 150,
         rf_criterion: "squared_error",
         rf_max_depth: 10,
         rf_max_features: "sqrt",
@@ -88,7 +89,7 @@ const TrainingForm = () => {
         rf_min_samples_split: 4,
       },
       medium: {
-        rf_n_estimators: 250,
+        rf_n_estimators: 200,
         rf_criterion: "squared_error",
         rf_max_depth: 15,
         rf_max_features: "sqrt",
@@ -97,9 +98,9 @@ const TrainingForm = () => {
         rf_min_samples_split: 2,
       },
       high: {
-        rf_n_estimators: 400,
+        rf_n_estimators: 250,
         rf_criterion: "friedman_mse",
-        rf_max_depth: 25,
+        rf_max_depth: 20,
         rf_max_features: "sqrt",
         rf_bootstrap: true,
         rf_min_samples_leaf: 1,
@@ -217,53 +218,6 @@ const TrainingForm = () => {
     rf_min_samples_leaf,
     rf_min_samples_split,
   };
-
-  useEffect(() => {
-    const style = document.createElement("style");
-    style.innerHTML = `
-      .slider-container {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-      }
-      .slider-labels {
-        display: flex;
-        justify-content: space-between;
-        width: 100%;
-        margin-bottom: 10px;
-      }
-      .slider-labels span {
-        flex: 1;
-        text-align: center;
-      }
-      .parameter-values {
-        margin-top: 20px;
-      }
-      .parameter-list {
-        display: grid;
-        grid-template-columns: auto auto;
-        gap: 10px;
-        padding: 10px;
-        background-color: #f9f9f9;
-        border-radius: 5px;
-      }
-      .parameter-item {
-        display: contents;
-      }
-      .parameter-item dt {
-        font-weight: bold;
-        color: #333;
-      }
-      .parameter-item dd {
-        margin: 0;
-        color: #666;
-      }
-    `;
-    document.head.appendChild(style);
-    return () => {
-      document.head.removeChild(style);
-    };
-  }, []);
 
   const handleInput = (e) => {
     const name = e.target.name;
@@ -450,14 +404,14 @@ const TrainingForm = () => {
     return (
       <div className="parameter-values">
         <h4>Current Parameter Values</h4>
-        <dl className="parameter-list">
+        <div className="parameter-list">
           {Object.entries(currentPreset).map(([param, value]) => (
             <div key={param} className="parameter-item">
-              <dt>{param}</dt>
-              <dd>{String(value)}</dd>
+              <span className="parameter-name">{param}</span>
+              <span className="parameter-value">{String(value)}</span>
             </div>
           ))}
-        </dl>
+        </div>
       </div>
     );
   };
