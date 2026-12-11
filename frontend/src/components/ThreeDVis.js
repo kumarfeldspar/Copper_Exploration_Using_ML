@@ -382,7 +382,7 @@ const ThreeDVis = () => {
               },
             },
           }}
-          config={{ responsive: true, displaylogo: false }}
+          config={{ responsive: true, displaylogo: false, showSendToCloud: false }}
           style={{ width: "100%", height: "80vh" }}
           onRelayout={(data) =>
             data["scene.camera"] && setCamera(data["scene.camera"])
@@ -403,7 +403,7 @@ const ThreeDVis = () => {
               plot_bgcolor: "#111",
               font: { color: "#fff" },
             }}
-            config={{ responsive: true, displaylogo: false }}
+            config={{ responsive: true, displaylogo: false, showSendToCloud: false }}
             style={{ width: "100%", height: "400px" }}
           />
         </div>
@@ -589,7 +589,7 @@ const ThreeDVis = () => {
                     font: { color: "#fff" },
                   }}
                   style={{ width: "100%", height: 400 }}
-                  config={{ displaylogo: false, responsive: true }}
+                  config={{ displaylogo: false, responsive: true, showSendToCloud: false }}
                 />
               ) : (
                 <p style={{ color: "#fff" }}>No points found on this plane.</p>
@@ -658,7 +658,7 @@ const ThreeDVis = () => {
                   font: { color: "#fff" },
                 }}
                 style={{ width: "100%", height: "100%" }}
-                config={{ responsive: true, displaylogo: false }}
+                config={{ responsive: true, displaylogo: false, showSendToCloud: false }}
               />
             </div>
           </div>
